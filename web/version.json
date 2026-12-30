@@ -1,6 +1,23 @@
 {
-  "version": "0.1",
+  "version": "1.0",
   "origen": "https://raw.githubusercontent.com/nizsm/Web_Videojuegos",
-  "novedades": [],
-  "archivos": {}
+  "novedades": [
+    "Tu biblioteca de Steam en una pantalla: qué estás jugando, lo siguiente, lo pendiente y lo terminado.",
+    "Usa tus colecciones de Steam: la primera vez te pregunta qué guardas en cada una."
+  ],
+  "archivos": {
+    "Abrir Videojuegos.cmd": "2239b4bf131da7e6efd297258100e131e022efade76cadff66f1e0626ebcbe15",
+    "datos.js": "d0a097454ae014f97baa980c6d89004954f9e2b34422d1c2e923c5913d109b53",
+    "publico/actualizar.js": "88a65321809b9e8f049fce5163c1cb81fadb9bd0e39bd67e6e2ec2cd2457b36f",
+    "publico/api.js": "803ec0ed1b3ec05627958ecfd4fa7a1b8ba2d0bbd0613bdd4607d088c6c3727e",
+    "publico/colecciones.css": "1296ee09b365f964190351119e4e2e84ee9e1648d69d1e4d3cc1fe208d6a8da3",
+    "publico/colecciones.js": "bcc4f459b97469ee04974036dc0409edddaae476a1f35ff5b78e504c1fd2cf95",
+    "publico/elegir-imagen.js": "7f0a88a30662d1d58bd9317f700d7eee4036a0d4b9c6cc6ec17fb041f7f39315",
+    "publico/estilos.css": "b36183fd60dd423364d9e7e4b6b8da15f4dd9669310308bb4a5861719ff6b62b",
+    "publico/index.html": "8b81d98beba1a616b681d85ea26a2978ed053cd67030e85078f7c654561413fe",
+    "publico/videojuegos.css": "c48103c7937b9834c9751c7f1427fc8e7b03facec84290702cc09a143f440507",
+    "publico/videojuegos.js": "b8489e8ae5a44d7101ce7f84d60038d8c633c56dd2e7dbdcef095f07f93aa668",
+    "servidor.js": "a05f6b95d6dd0527a651ece2a16e05f2359dfa2d48683de2da598882d513fdb4",
+    "videojuegos.js": "e102cf2bc23da1fa72820eee21d3449f8186030135f3219c703f306726fad590"
+  }
 }
