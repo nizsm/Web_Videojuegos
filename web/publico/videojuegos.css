@@ -20,31 +20,32 @@
 #vista-videojuegos .head { align-items: center; }
 #vista-videojuegos h1 { font-size: 29px; }
 #vista-videojuegos :is(h2, h3) { margin: 0; }
-/* El panel: jugando ahora, a medias y próximos, sobre la imagen del juego */
-.vj-panel { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 46px; padding: 28px 34px; border-radius: 22px; background: #10161D; color: #FFFFFF; }
+/* El panel: jugando ahora, a medias y próximos, sobre la imagen del juego.
+   Mide lo mismo que la banda de Comics (.co-banda): 372 px de alto en pantallas grandes, desde 281 en medianas y 116 encogido */
+.vj-panel { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 46px; min-height: 372px; padding: 20px 30px; border-radius: 22px; background: #10161D; color: #FFFFFF; }
 .vj-panel::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #10161DF2 20%, #10161DC4), var(--fondo, none) center / cover; }
 .vj-etiqueta { font-size: 16px; font-weight: 700; color: #7DD3FC; }
 .vj-panel small { font-size: 14px; color: #C9D4DD; }
-.vj-ahora { flex: 0 1 700px; min-width: 0; display: flex; align-items: center; gap: 30px; }
-.vj-ahora .vj-juego { flex: none; width: 262px; }
+.vj-ahora { flex: 0 1 610px; min-width: 0; display: flex; align-items: center; gap: 30px; }
+.vj-ahora .vj-juego { flex: none; width: 200px; }
 .vj-ahora-textos { min-width: 0; }
 .vj-panel h2 { margin: 10px 0; font-size: 40px; line-height: 1.08; overflow-wrap: break-word; }
 .vj-ahora p { margin: 0; color: #C9D4DD; }
 .vj-botones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .vj-botones .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .vj-medias { flex: 0 0 300px; }
-.vj-medias-lista { display: flex; flex-direction: column; gap: 6px; max-height: 372px; margin-top: 10px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5B6B78 transparent; }
+.vj-medias-lista { display: flex; flex-direction: column; gap: 6px; max-height: 300px; margin-top: 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5B6B78 transparent; }
 .vj-media { flex: none; display: flex; align-items: center; gap: 13px; width: 100%; padding: 0; border: 0; border-radius: 9px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .vj-media .vj-portada { flex: none; width: 46px; border-radius: 7px; }
 .vj-media .co-sin-portada { font-size: 0; }
 .vj-media b { display: block; font-size: 15px; line-height: 1.25; }
 .vj-media:hover b { text-decoration: underline; }
 .vj-proximos { flex: 1; min-width: 0; }
-.vj-proximos-cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 16px; }
-/* Cada puesto mide su parte del ancho (sin contar el «＋»), entre 84 y 170 px: con más juegos, más pequeños; si no caben, otra fila */
-.vj-proximos ol { --minimo: 84px; --hueco: 18px; --mas: 0px; display: flex; flex-wrap: wrap; gap: var(--hueco); margin: 0; padding: 0; list-style: none; }
+.vj-proximos-cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 14px; }
+/* Cada puesto mide su parte del ancho (sin contar el «＋»), entre --minimo y --maximo: con más juegos, más pequeños; si no caben, otra fila */
+.vj-proximos ol { --minimo: 84px; --maximo: 132px; --hueco: 18px; --mas: 0px; display: flex; flex-wrap: wrap; gap: var(--hueco); margin: 0; padding: 0; list-style: none; }
 .vj-proximos ol.con-mas { --mas: calc(44px + var(--hueco)); }
-.vj-proximos li { position: relative; flex: none; width: clamp(var(--minimo), (100% - var(--mas) - (var(--puestos) - 1) * var(--hueco)) / var(--puestos) - 0.1px, 170px); border-radius: 12px; }
+.vj-proximos li { position: relative; flex: none; width: clamp(var(--minimo), (100% - var(--mas) - (var(--puestos) - 1) * var(--hueco)) / var(--puestos) - 0.1px, var(--maximo)); border-radius: 12px; }
 .vj-proximos .vj-otro { width: 44px; }
 .vj-otro .vj-hueco { height: 100%; aspect-ratio: auto; padding: 0; font-size: 22px; }
 .vj-proximos ol.muchos { --hueco: 14px; }
@@ -137,17 +138,17 @@
 .vj-ranura-portadas .vj-portada { width: 60px; border-radius: 6px; box-shadow: 0 2px 8px #00000088; }
 .vj-ranura-portadas .co-sin-portada { font-size: 10px; }
 /* Fuera de los pendientes, el panel se encoge a una franja */
-.vj-compacto .vj-panel { gap: 24px; padding: 14px 24px; }
+.vj-compacto .vj-panel { gap: 24px; min-height: 116px; padding: 16px 24px; }
 .vj-compacto .vj-medias, .vj-compacto .vj-ahora p, .vj-compacto .vj-proximos small, .vj-compacto .vj-proximos .vj-titulo, .vj-compacto .vj-hueco { display: none; }
 .vj-compacto .vj-ahora { flex: 1; gap: 20px; }
-.vj-compacto .vj-ahora .vj-juego { width: 66px; }
+.vj-compacto .vj-ahora .vj-juego { width: 56px; }
 .vj-compacto .vj-ahora-textos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .vj-compacto .vj-panel h2 { margin: 0; font-size: 24px; }
 .vj-compacto .vj-botones { margin: 0; }
 .vj-compacto .vj-proximos { flex: none; display: flex; align-items: center; gap: 24px; }
 .vj-compacto .vj-proximos-cabecera { margin: 0; }
 .vj-compacto .vj-proximos ol { flex-wrap: nowrap; }
-.vj-compacto .vj-proximos li { flex: 0 1 66px; min-width: 0; }
+.vj-compacto .vj-proximos li { flex: 0 1 56px; min-width: 0; }
 .vj-compacto .vj-proximos li:has(.vj-hueco) { display: none; }
 .vj-compacto .vj-proximos:not(:has(.vj-juego)) { display: none; }
 .vj-compacto .vj-puesto { width: 26px; height: 26px; font-size: 13px; }
@@ -173,19 +174,24 @@
   .vj-ranura-portadas .vj-portada { width: min(67px, (100vh - 320px) / 6 * 0.45); }
 }
 @media (min-width: 2300px) { .vj-proximos ol { --minimo: 78px; } } /* así caben 10 en una fila, también con la barra de desplazamiento */
-@media (min-width: 1700px) and (max-width: 2299px) { /* más sitio para los próximos */
-  .vj-panel { gap: 34px; }
-  .vj-ahora { flex-basis: 500px; gap: 22px; }
-  .vj-ahora .vj-juego { width: 180px; }
+@media (min-width: 1700px) and (max-width: 2299px), (min-width: 1700px) and (max-height: 1000px) { /* más bajo y con más sitio para los próximos */
+  .vj-panel { gap: 34px; padding-block: 16px; }
+  #vista-videojuegos:not(.vj-compacto) .vj-panel { min-height: 281px; }
+  .vj-ahora { flex-basis: 460px; gap: 22px; }
+  #vista-videojuegos:not(.vj-compacto) .vj-ahora .vj-juego { width: 146px; }
   .vj-panel h2 { font-size: 30px; }
   .vj-medias { flex-basis: 250px; }
+  .vj-medias-lista { max-height: 218px; }
+  .vj-proximos ol { --minimo: 56px; --maximo: 88px; --hueco: 14px; }
+}
+@media (min-width: 1700px) and (max-width: 2299px) {
   .vj-ranura { padding-left: 16px; }
   .vj-ranura-portadas .vj-portada:nth-child(3) { display: none; }
 }
 @media (max-width: 1699px) { /* los próximos pasan debajo */
-  .vj-panel { flex-wrap: wrap; gap: 24px 34px; padding: 24px; }
+  .vj-panel { flex-wrap: wrap; gap: 20px 34px; min-height: 0; padding: 20px; }
   .vj-ahora { flex: 1 1 420px; }
-  .vj-ahora .vj-juego { width: 170px; }
+  .vj-ahora .vj-juego { width: 146px; }
   .vj-panel h2 { font-size: 28px; }
   .vj-medias-lista { max-height: 250px; }
   .vj-proximos { flex: 1 1 100%; }
