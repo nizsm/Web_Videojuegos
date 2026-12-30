@@ -1,5 +1,6 @@
 // Videojuegos: tu biblioteca de Steam en una web. Se abre con «Abrir Videojuegos.cmd». No necesita instalar paquetes.
 //   videojuegos.js → lee Steam (nunca escribe en él) y guarda lo que apuntas; es el mismo de la app de Isi
+//   hltb.js → importa los juegos terminados de tu lista de HowLongToBeat
 //   data/ → lo tuyo: lo que apuntas, qué es cada colección tuya y las portadas descargadas
 //   version.json → qué versión es esta y de dónde salen las nuevas
 // Solo responde a este ordenador (127.0.0.1): nadie más de tu red puede entrar.
@@ -29,6 +30,7 @@ function buscarSteam() {
 process.env.STEAM_CARPETA ||= buscarSteam();
 fs.mkdirSync(DATOS, { recursive: true });
 const videojuegos = require('./videojuegos'); // después de saber dónde está Steam
+const hltb = require('./hltb');
 const { leerDatos, guardarDatos } = require('./datos');
 
 // Un error que se le explica a quien usa la web
@@ -173,6 +175,8 @@ async function api(req, { pathname, searchParams }) {
   if (que === `PUT /api/videojuegos/${id}`) return videojuegos.cambiar(id, cuerpo);
   if (que === `DELETE /api/videojuegos/${id}`) return videojuegos.quitar(id);
   if (que === 'PUT /api/colecciones') return guardarColecciones(cuerpo.elegidas);
+  if (que === 'POST /api/hltb') return hltb.preparar(cuerpo.texto);
+  if (que === 'PUT /api/hltb') return hltb.guardar(cuerpo.decisiones);
   if (que === 'PUT /api/actualizar') return actualizar();
   throw new Aviso('Petición no válida');
 }
@@ -200,7 +204,7 @@ const servidor = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) responder(200, await api(req, url));
     else await archivo(decodeURIComponent(url.pathname), res);
   } catch (error) {
-    const explicado = error instanceof Aviso || error instanceof videojuegos.ErrorVideojuegos;
+    const explicado = error instanceof Aviso || error instanceof videojuegos.ErrorVideojuegos || error instanceof hltb.ErrorLista;
     if (!explicado) console.error(error);
     responder(explicado ? 400 : 500, { error: error.message });
   }

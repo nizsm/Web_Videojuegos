@@ -21,5 +21,9 @@ export const quitarVideojuego = id => peticion(`/api/videojuegos/${id}`, 'DELETE
 export const obtenerColecciones = () => peticion('/api/colecciones');
 export const guardarColecciones = elegidas => peticion('/api/colecciones', 'PUT', { elegidas });
 
+// Tu lista de HowLongToBeat: primero se compara y luego, si quieres, se guarda
+export const compararLista = texto => peticion('/api/hltb', 'POST', { texto });
+export const importarLista = decisiones => peticion('/api/hltb', 'PUT', { decisiones });
+
 // Aquí las portadas no se buscan (SteamGridDB pide una clave a cada persona): se pega un enlace
 export const buscarImagenes = async () => ({ opciones: [], aviso: 'Busca en internet la imagen que te guste, copia su dirección y pégala aquí debajo.' });
