@@ -1,22 +1,30 @@
 {
-  "version": "1.1",
+  "version": "1.2",
   "origen": "https://raw.githubusercontent.com/nizsm/Web_Videojuegos",
   "novedades": [
-    "La barra de arriba es más baja: ocupa menos y deja más sitio para tus juegos."
+    "«Logros pendientes» enseña qué logros te faltan de cada juego y lo cerca que estás de tenerlos todos.",
+    "Tus otras colecciones de Steam pueden salir en su propia pestaña: elige cuáles en «Cambiar mis colecciones».",
+    "Si no tienes una colección de pendientes, ahora salen todos tus juegos: los que no has abierto, en «Pendientes», y los demás, en «Sin clasificar».",
+    "Importa tus juegos terminados de HowLongToBeat, también los de consola, con su fecha: abajo del todo, en «Importar de HowLongToBeat».",
+    "Las portadas de «Próximos a jugar» son más grandes y se encogen según añades juegos.",
+    "Los grupos de pendientes, más compactos."
   ],
   "archivos": {
     "Abrir Videojuegos.cmd": "2239b4bf131da7e6efd297258100e131e022efade76cadff66f1e0626ebcbe15",
     "datos.js": "d0a097454ae014f97baa980c6d89004954f9e2b34422d1c2e923c5913d109b53",
+    "hltb.js": "94847e2f740e0ea213046bcf0b792e69c89562b4896f7ae640350b063e5c349e",
     "publico/actualizar.js": "88a65321809b9e8f049fce5163c1cb81fadb9bd0e39bd67e6e2ec2cd2457b36f",
-    "publico/api.js": "803ec0ed1b3ec05627958ecfd4fa7a1b8ba2d0bbd0613bdd4607d088c6c3727e",
-    "publico/colecciones.css": "1296ee09b365f964190351119e4e2e84ee9e1648d69d1e4d3cc1fe208d6a8da3",
-    "publico/colecciones.js": "bcc4f459b97469ee04974036dc0409edddaae476a1f35ff5b78e504c1fd2cf95",
+    "publico/api.js": "53f6048ccbf50e36615d0aa8977649cbae941eaf0f739cf3625c6a01cee894bc",
+    "publico/colecciones.css": "aa0a291df2f7dcfad2f7973f467b28735e1005863e6284e88033d2af032305a4",
+    "publico/colecciones.js": "fd4a90127cbd3c9c2086604ee41f865293c9f6b5138bd456faa62c95968c873c",
     "publico/elegir-imagen.js": "7f0a88a30662d1d58bd9317f700d7eee4036a0d4b9c6cc6ec17fb041f7f39315",
-    "publico/estilos.css": "b36183fd60dd423364d9e7e4b6b8da15f4dd9669310308bb4a5861719ff6b62b",
-    "publico/index.html": "8b81d98beba1a616b681d85ea26a2978ed053cd67030e85078f7c654561413fe",
-    "publico/videojuegos.css": "b78408641d57c664acacee7d8db5bcd19eb46b9af103d48949a65b2c98e3cbd7",
-    "publico/videojuegos.js": "b8489e8ae5a44d7101ce7f84d60038d8c633c56dd2e7dbdcef095f07f93aa668",
-    "servidor.js": "a05f6b95d6dd0527a651ece2a16e05f2359dfa2d48683de2da598882d513fdb4",
-    "videojuegos.js": "e102cf2bc23da1fa72820eee21d3449f8186030135f3219c703f306726fad590"
+    "publico/estilos.css": "ace7612f3b450363f995d011d667efa5ccce0a6c55dc70f9308aeb69e7f2f3cf",
+    "publico/historial.js": "9b533db9a200f2262099832e56da66cf1c25fc0f5ddd758fdadf555aae01d719",
+    "publico/index.html": "1a0573c8b675c505a97a4c00a843c690dc321239f233df05032efe7dfde7c410",
+    "publico/pantalla.js": "84279da353c3585a34ba44b5084b4e9df5049cc1143b316fd7298dbce26abd0f",
+    "publico/videojuegos.css": "5db053aa1ae25c577d41ce024ac36ee36b4249e8fc11e9a55313bd5bac90b031",
+    "publico/videojuegos.js": "ee32dbac4aee90208ddeaae3b3410a91a9ff655c746637f771085a3ca222fc81",
+    "servidor.js": "6caa158e6f9e5a239d12fb6836f57637c2ec9b9fd482fbeae21830937826cc01",
+    "videojuegos.js": "4f608d5e465ce0dd485f802f07667fb09e901f2a8bec9fab8b5d08e6324379a0"
   }
 }
