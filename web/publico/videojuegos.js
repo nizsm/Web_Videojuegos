@@ -231,8 +231,8 @@ function pintarPanel(jugando) {
   const horas = cola.reduce((total, j) => total + (j.duracion || 0), 0);
   const sinHoras = cola.filter(j => !j.duracion).length; // se dice cuántos no están en la suma, para que no engañe
   cabecera.append(crear('h3', 'vj-etiqueta', 'Próximos a jugar'), crear('small', '', [horas && `${horas.toLocaleString('es-ES')} h${sinHoras ? '' : ' en total'}`, horas && sinHoras && `${sinHoras === 1 ? 'falta' : 'faltan'} las horas de ${sinHoras}`, 'arrastra para ordenar'].filter(Boolean).join(' · ')));
-  // Siempre se ven al menos 5 puestos. Con más juegos, las portadas se encogen (--puestos) y al final queda un «＋» para otro
-  const PUESTOS = 5;
+  // Siempre se ven al menos 6 puestos, que en pantallas grandes llenan el ancho. Con más juegos, las portadas se encogen (--puestos) y al final queda un «＋» para otro
+  const PUESTOS = 6;
   const conMas = cola.length >= PUESTOS && cola.length < datos.maxProximos;
   const puestos = Math.max(PUESTOS, cola.length);
   const lista = crear('ol', [conMas && 'con-mas', puestos > 7 && 'muchos'].filter(Boolean).join(' '));
@@ -244,7 +244,8 @@ function pintarPanel(jugando) {
       const empezado = juego.estado === 'jugando';
       const suya = tarjeta(juego);
       if (empezado) suya.querySelector('.vj-portada').appendChild(crear('span', 'vj-franja vj-empezado', 'A medias'));
-      li.append(suya, crear('span', 'vj-puesto', i + 1), crear('small', '', [textoSalida(juego), empezado && juego.horas && `${redondo(juego.horas)} h jugadas`, etiquetaDuracion(juego)].filter(Boolean).join(' · ') || 'Sin duración'));
+      if (porLlegar(juego) && juego.salida) suya.querySelector('.vj-franja').textContent = textoSalida(juego); // las horas salen al pasar el ratón
+      li.append(suya, crear('span', 'vj-puesto', i + 1));
     } else {
       const hueco = crear('span', 'vj-hueco', conMas ? '＋' : i === cola.length ? 'Arrastra aquí un juego' : '');
       if (conMas) { li.className = 'vj-otro'; hueco.title = 'Arrastra aquí otro juego'; }

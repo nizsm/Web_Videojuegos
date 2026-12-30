@@ -22,7 +22,7 @@
 #vista-videojuegos :is(h2, h3) { margin: 0; }
 /* El panel: jugando ahora, a medias y próximos, sobre la imagen del juego.
    Mide lo mismo que la banda de Comics (.co-banda): 372 px de alto en pantallas grandes, desde 281 en medianas y 116 encogido */
-.vj-panel { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 46px; min-height: 372px; padding: 20px 30px; border-radius: 22px; background: #10161D; color: #FFFFFF; }
+.vj-panel { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 46px; min-height: 372px; padding: 14px 30px; border-radius: 22px; background: #10161D; color: #FFFFFF; }
 .vj-panel::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #10161DF2 20%, #10161DC4), var(--fondo, none) center / cover; }
 .vj-etiqueta { font-size: 16px; font-weight: 700; color: #7DD3FC; }
 .vj-panel small { font-size: 14px; color: #C9D4DD; }
@@ -43,13 +43,13 @@
 .vj-proximos { flex: 1; min-width: 0; }
 .vj-proximos-cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 14px; }
 /* Cada puesto mide su parte del ancho (sin contar el «＋»), entre --minimo y --maximo: con más juegos, más pequeños; si no caben, otra fila */
-.vj-proximos ol { --minimo: 84px; --maximo: 132px; --hueco: 18px; --mas: 0px; display: flex; flex-wrap: wrap; gap: var(--hueco); margin: 0; padding: 0; list-style: none; }
+.vj-proximos ol { --minimo: 84px; --maximo: 166px; --hueco: 18px; --mas: 0px; display: flex; flex-wrap: wrap; gap: var(--hueco); margin: 0; padding: 0; list-style: none; }
 .vj-proximos ol.con-mas { --mas: calc(44px + var(--hueco)); }
 .vj-proximos li { position: relative; flex: none; width: clamp(var(--minimo), (100% - var(--mas) - (var(--puestos) - 1) * var(--hueco)) / var(--puestos) - 0.1px, var(--maximo)); border-radius: 12px; }
 .vj-proximos .vj-otro { width: 44px; }
 .vj-otro .vj-hueco { height: 100%; aspect-ratio: auto; padding: 0; font-size: 22px; }
 .vj-proximos ol.muchos { --hueco: 14px; }
-.muchos .vj-titulo, .muchos small { font-size: 13px; }
+.vj-proximos .muchos .vj-titulo { font-size: 13px; }
 .vj-proximos .vj-titulo { min-height: 0; color: #FFFFFF; font-size: 15px; }
 .vj-puesto { position: absolute; z-index: 2; top: -10px; left: -10px; display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid #FFFFFF; border-radius: 50%; background: var(--acento); font-weight: 700; pointer-events: none; }
 .vj-hueco { display: grid; place-items: center; aspect-ratio: 2 / 3; padding: 10px; border: 2px dashed rgba(255,255,255,0.35); border-radius: 12px; font-size: 14px; text-align: center; color: #C9D4DD; }
@@ -106,7 +106,7 @@
 .vj-barra select[hidden] { display: none; }
 /* Pendientes, por lo que duran: una columna por grupo, con las dos primeras filas */
 .vj-contenido { display: flex; flex-direction: column; }
-.vj-grupos { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 18px; }
+.vj-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 18px; }
 .vj-grupo { min-width: 0; padding: 18px 20px; border-radius: 20px; background: var(--soft); }
 .vj-grupo-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 34px; margin-bottom: 14px; }
 .vj-grupo-cabecera h2 { font-size: 20px; }
@@ -114,7 +114,7 @@
 .vj-grupo-cabecera .co-mini { margin-left: auto; min-height: 34px; padding: 0 14px; font-size: 14px; }
 .vj-dos-filas, .vj-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px 16px; align-items: start; }
 .vj-dos-filas { grid-template-rows: auto auto; grid-auto-rows: 0; row-gap: 0; overflow: hidden; margin: -4px -4px 0; padding: 4px 4px 0; clip-path: inset(0 0 3px); } /* las filas de más quedan a 0; el recorte quita la raya que asoma */
-.vj-dos-filas .vj-titulo { min-height: 72px; } /* hasta 4 líneas: así las filas de todos los grupos coinciden */
+.vj-dos-filas .vj-titulo { min-height: 62px; } /* 3 líneas y un respiro: así las filas de todos los grupos coinciden */
 /* Apuntar duraciones seguidas */
 .vj-apuntar { display: flex; flex-direction: column; gap: 6px; height: 100%; }
 .vj-apuntar a { margin-top: auto; font-size: 13px; color: var(--acento); }
@@ -163,7 +163,7 @@
 #vista-videojuegos :is(button, input, select, a):focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 55%, #FFFFFF); outline-offset: 2px; }
 .vj-panel :is(button, a):focus-visible { outline-color: #7DD3FC !important; }
 
-@media (min-width: 1700px) { /* en pantallas anchas, los grupos llegan hasta abajo */
+@media (min-width: 1700px) { /* en pantallas anchas, el contenido llena la ventana */
   #vista-videojuegos:not([hidden], .vj-compacto) { min-height: calc(100vh - 50px); }
   .vj-contenido { flex: 1; }
   /* Completados cabe entero en la ventana: el tamaño de las portadas sale del alto que queda */
@@ -174,6 +174,9 @@
   .vj-ranura-portadas .vj-portada { width: min(67px, (100vh - 320px) / 6 * 0.45); }
 }
 @media (min-width: 2300px) { .vj-proximos ol { --minimo: 78px; } } /* así caben 10 en una fila, también con la barra de desplazamiento */
+@media (min-width: 2300px) and (min-height: 1200px) { /* 5 portadas por línea */
+  .vj-dos-filas { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); column-gap: 14px; }
+}
 @media (min-width: 1700px) and (max-width: 2299px), (min-width: 1700px) and (max-height: 1000px) { /* más bajo y con más sitio para los próximos */
   .vj-panel { gap: 34px; padding-block: 16px; }
   #vista-videojuegos:not(.vj-compacto) .vj-panel { min-height: 281px; }
@@ -182,7 +185,7 @@
   .vj-panel h2 { font-size: 30px; }
   .vj-medias { flex-basis: 250px; }
   .vj-medias-lista { max-height: 218px; }
-  .vj-proximos ol { --minimo: 56px; --maximo: 88px; --hueco: 14px; }
+  .vj-proximos ol { --minimo: 56px; --maximo: 108px; --hueco: 14px; }
 }
 @media (min-width: 1700px) and (max-width: 2299px) {
   .vj-ranura { padding-left: 16px; }

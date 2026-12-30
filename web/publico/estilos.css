@@ -32,6 +32,8 @@ dialog label.daw-check input { min-height: 0; width: 18px; height: 18px; }
 .im-buscar, .im-opciones { display: none; } /* aquí no se buscan portadas: se pega un enlace */
 
 /* Versión y actualizaciones. El pie va en el margen de abajo, sin ocupar sitio: la pantalla llena el alto justo */
+/* Aquí no hay menú al lado: en pantallas grandes, los puestos de «Próximos» se reparten el ancho */
+@media (min-width: 2300px) { .vj-proximos ol { justify-content: space-between; } }
 footer { position: absolute; right: 32px; bottom: 3px; display: flex; gap: 16px; font-size: 13px; line-height: 18px; color: var(--muted); }
 footer button { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 .actualizar { display: flex; align-items: center; gap: 14px 24px; flex-wrap: wrap; padding: 14px 20px; border-radius: 14px; background: color-mix(in srgb, var(--acento) 8%, #FFFFFF); }

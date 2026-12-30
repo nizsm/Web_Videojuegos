@@ -33,7 +33,7 @@ const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 const FICHAS = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/'; // pública, sin clave
 const STEAMGRIDDB = process.env.STEAMGRIDDB_URL || 'https://www.steamgriddb.com/api/v2'; // gratis, con tu clave (STEAMGRIDDB_CLAVE en .env)
 const CDN_FICHAS = 'https://shared.cloudflare.steamstatic.com/store_item_assets';
-const MAX_PROXIMOS = 10; // en pantalla se ven 5 puestos y, al llenarlos, se van añadiendo de uno en uno
+const MAX_PROXIMOS = 10; // en pantalla se ven 6 puestos y, al llenarlos, se van añadiendo de uno en uno
 // Siempre con estos nombres (los mismos que en index.html); «Fuera de Steam» es para cualquier otro sitio
 const TIENDAS = ['Battle.net', 'Consola', 'EA App', 'Epic Games', 'GOG', 'Rockstar Games', 'Ubisoft Connect', 'Xbox (PC)', 'Fuera de Steam'];
 const ESTADOS = ['jugando', 'pendiente', 'completado'];
