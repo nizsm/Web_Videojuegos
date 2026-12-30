@@ -32,15 +32,19 @@ const TIENDA = 'https://store.steampowered.com/api';
 const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 const FICHAS = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/'; // pública, sin clave
 const STEAMGRIDDB = process.env.STEAMGRIDDB_URL || 'https://www.steamgriddb.com/api/v2'; // gratis, con tu clave (STEAMGRIDDB_CLAVE en .env)
+const CDN_ICONOS = 'https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps'; // los iconos de los logros
 const CDN_FICHAS = 'https://shared.cloudflare.steamstatic.com/store_item_assets';
 const MAX_PROXIMOS = 10; // en pantalla se ven 6 puestos y, al llenarlos, se van añadiendo de uno en uno
 // Siempre con estos nombres (los mismos que en index.html); «Fuera de Steam» es para cualquier otro sitio
 const TIENDAS = ['Battle.net', 'Consola', 'EA App', 'Epic Games', 'GOG', 'Rockstar Games', 'Ubisoft Connect', 'Xbox (PC)', 'Fuera de Steam'];
 const ESTADOS = ['jugando', 'pendiente', 'completado'];
 // Tus colecciones de Steam: [nombre, estado, true si es la de los logros que faltan]. Si un juego está en varias, gana la primera de esta lista
-// (los que solo están en «Logros Pendientes» ya están terminados: les faltan los logros)
+// (los que solo están en «Logros Pendientes» ya están terminados: les faltan los logros).
+// En la web de las amigas también puede haber ['terror', 'aparte', false, 'Terror']: una colección que se ve en su propia pestaña
 const COLECCIONES = [['jugando', 'jugando'], ['completados', 'completado'], ['pendientes', 'pendiente'], ['logros pendientes', 'completado', true]];
 const misColecciones = () => leerDatos(ARCHIVO_COLECCIONES, COLECCIONES);
+// Estado de los juegos de los que solo se sabe que los tienes. Se les pone uno de ESTADOS desde la pantalla
+const SIN_CLASIFICAR = 'sin';
 
 // Error causado por los datos de la petición: server.js responde con 400
 class ErrorVideojuegos extends Error {}
@@ -54,9 +58,9 @@ const guardarMio = mio => guardarDatos(ARCHIVO, mio);
 // La copia de Steam se rehace sola: si está dañada, se empieza de nuevo
 function leerCopiaSteam() {
   try {
-    return { juegos: {}, nombres: {}, ...leerDatos(ARCHIVO_STEAM, {}) };
+    return { juegos: {}, nombres: {}, tipos: {}, ...leerDatos(ARCHIVO_STEAM, {}) };
   } catch {
-    return { juegos: {}, nombres: {} };
+    return { juegos: {}, nombres: {}, tipos: {} };
   }
 }
 
@@ -88,7 +92,7 @@ function leerCuenta() {
   return cuentas.sort((a, b) => Object.keys(b.apps).length - Object.keys(a.apps).length)[0];
 }
 
-// { nombre en minúsculas: [ids] }; para tener los nombres tal cual, se pasa otra función
+// { nombre en minúsculas: [ids] }; para tener los nombres tal cual (o su clave en Steam), se pasa otra función
 function leerColecciones(carpeta, comoClave = nombre => nombre.toLowerCase()) {
   const archivo = path.join(carpeta, 'cloudstorage', 'cloud-storage-namespace-1.json');
   const colecciones = {};
@@ -96,7 +100,7 @@ function leerColecciones(carpeta, comoClave = nombre => nombre.toLowerCase()) {
   for (const [clave, dato] of JSON.parse(fs.readFileSync(archivo, 'utf8'))) {
     if (!clave.startsWith('user-collections.') || dato.is_deleted || !dato.value) continue;
     const { name, added } = JSON.parse(dato.value);
-    if (name) colecciones[comoClave(name)] = (added || []).map(String);
+    if (name) colecciones[comoClave(name, clave)] = (added || []).map(String);
   }
   return colecciones;
 }
@@ -108,9 +112,11 @@ function diaLocal(segundos) {
 
 let cuentaSteam = null; // carpeta de tu cuenta, para las portadas que hayas puesto tú
 
-// Lee Steam → { juegos: { id: { horas, ultima, estado, logros } }, colecciones, faltan }, con los juegos de tus colecciones de estado.
+// Lee Steam → { juegos: { id: { horas, ultima, estado, logros } }, colecciones, faltan, sueltos }, con los juegos de tus colecciones de estado.
 // Si falta una colección que antes estaba (le has cambiado el nombre o la has borrado), sus juegos no desaparecen: se usa
-// la lista de la última vez (vistas) y su nombre va en «faltan», para avisar
+// la lista de la última vez (vistas) y su nombre va en «faltan», para avisar.
+// Quien no tiene colección de pendientes ve toda su biblioteca (sueltos): lo que no ha abierto nunca, en pendientes, y lo
+// que ha jugado, sin clasificar, porque Steam no dice si lo terminó. Esos llevan «porDefecto»: lo que se diga en la pantalla manda
 function leerSteam(vistas = {}) {
   const { carpeta, apps } = leerCuenta();
   cuentaSteam = carpeta;
@@ -121,7 +127,7 @@ function leerSteam(vistas = {}) {
   const listas = Object.fromEntries(nombres.map(nombre => [nombre, colecciones[nombre] || vistas[nombre] || []]));
   const logros = new Set(suyas.filter(([, , deLogros]) => deLogros).flatMap(([nombre]) => listas[nombre]));
   const juegos = {};
-  const apuntar = (id, estado) => {
+  const apuntar = (id, estado, porDefecto) => {
     if (juegos[id]) return;
     const { playtime, lastplayed } = apps[id] || {};
     juegos[id] = {
@@ -129,14 +135,31 @@ function leerSteam(vistas = {}) {
       ultima: Number(lastplayed) > 86400 ? diaLocal(Number(lastplayed)) : null, // Steam pone 0 o 86400 si no se ha jugado
       estado,
       logros: logros.has(id),
+      ...(porDefecto && { porDefecto }),
     };
   };
+  const todos = !suyas.some(([, estado]) => estado === 'pendiente');
+  const apuntarSuelto = id => apuntar(id, todos && !Number(apps[id]?.playtime) ? 'pendiente' : SIN_CLASIFICAR, true);
   // Primero las que siguen en Steam: si has movido un juego a otra colección, manda esa y no la que falta
   [...suyas].sort(([a], [b]) => faltan.includes(a) - faltan.includes(b))
+    .filter(([, estado]) => estado !== 'aparte')
     .forEach(([nombre, estado]) => listas[nombre].forEach(id => apuntar(id, estado)));
+  suyas.filter(([, estado]) => estado === 'aparte').forEach(([nombre]) => listas[nombre].forEach(apuntarSuelto));
+  const sueltos = todos ? biblioteca(carpeta, apps).filter(id => !juegos[id]) : [];
+  sueltos.forEach(apuntarSuelto);
   // Y los que has metido tú desde la app, si además están en tu Steam
   Object.keys(leerMio().juegos).filter(id => apps[id]).forEach(id => apuntar(id, null));
-  return { juegos, colecciones: listas, faltan };
+  return { juegos, colecciones: listas, faltan, sueltos };
+}
+
+// Todo lo que tienes, lo hayas abierto o no: Steam guarda aquí la portada de cada cosa. También hay DLC y programas
+// (los quita soloJuegos). Los que has ocultado en Steam, no
+function biblioteca(carpeta, apps) {
+  const portadas = path.join(STEAM, 'appcache', 'librarycache');
+  const conPortada = fs.existsSync(portadas) ? fs.readdirSync(portadas).filter(nombre => /^\d{1,10}$/.test(nombre)) : [];
+  const ocultos = new Set(leerColecciones(carpeta, (nombre, clave) => clave)['user-collections.hidden']);
+  ocultos.add('250820'); // SteamVR: la tienda lo cuenta como juego
+  return [...new Set([...conPortada, ...Object.keys(apps)])].filter(id => !ocultos.has(id));
 }
 
 // Los archivos .bin de Steam son como los .vdf, pero en binario: tipo de dato (1 byte), nombre y valor; el tipo 8 cierra
@@ -161,26 +184,39 @@ function leerBin(archivo) {
   return Object.values(grupo())[0];
 }
 
-// Tus logros de un juego → [conseguidos, total], o null si Steam no los tiene en este PC.
+// Los logros de un juego → [{ nombre, pide, oculto, conseguido, fecha, icono }], o null si Steam no los tiene en este PC.
 // Steam los guarda de 32 en 32: cada número es un grupo y cada uno de sus bits, un logro (1 = conseguido)
-function leerLogros(id) {
+function logrosDe(id) {
+  if (!cuentaSteam) cuentaSteam = leerCuenta().carpeta;
   const cuenta = path.basename(path.dirname(cuentaSteam));
   const archivo = nombre => path.join(STEAM, 'appcache', 'stats', `${nombre}_${id}.bin`);
   try {
     const grupos = leerBin(archivo('UserGameStatsSchema')).stats;
     const mios = leerBin(archivo(`UserGameStats_${cuenta}`));
-    let conseguidos = 0;
-    let total = 0;
-    for (const [grupo, { bits }] of Object.entries(grupos)) {
-      for (const bit of Object.keys(bits || {})) {
-        total += 1;
-        conseguidos += (mios[grupo]?.data >>> bit) & 1;
-      }
-    }
-    return total ? [conseguidos, total] : null;
+    const enEspanol = texto => (typeof texto === 'string' ? texto : texto?.spanish || texto?.english || '');
+    const lista = Object.entries(grupos).flatMap(([grupo, { bits }]) => Object.entries(bits || {}).map(([bit, { display = {} }]) => {
+      const conseguido = Boolean((mios[grupo]?.data >>> bit) & 1);
+      const cuando = conseguido && mios[grupo].AchievementTimes?.[bit];
+      const icono = (!conseguido && display.icon_gray) || display.icon;
+      return {
+        nombre: enEspanol(display.name),
+        pide: enEspanol(display.desc),
+        oculto: Boolean(Number(display.hidden)),
+        conseguido,
+        fecha: cuando ? diaLocal(cuando) : null,
+        icono: icono ? `${CDN_ICONOS}/${id}/${icono}` : null,
+      };
+    }));
+    return lista.length ? lista : null;
   } catch {
     return null;
   }
+}
+
+// [los que tienes, los que hay], o null
+function contarLogros(id) {
+  const lista = logrosDe(id);
+  return lista && [lista.filter(l => l.conseguido).length, lista.length];
 }
 
 async function pedir(direccion) {
@@ -274,15 +310,36 @@ async function completarNombres(nombres, ids) {
   return nuevos;
 }
 
+// De los sueltos, los que no son juegos (DLC, demos, bandas sonoras, programas…). Se pregunta a la tienda una vez por cada uno,
+// de 100 en 100, y de paso se apunta su nombre. Los que no se sepan todavía (sin internet) también quedan fuera
+async function noSonJuegos(ids, { tipos, nombres }) {
+  const porMirar = ids.filter(id => tipos[id] === undefined);
+  const grupos = Array.from({ length: Math.ceil(porMirar.length / 100) }, (_, i) => porMirar.slice(i * 100, (i + 1) * 100));
+  await Promise.all(grupos.map(async grupo => {
+    const consulta = { ids: grupo.map(id => ({ appid: Number(id) })), context: { language: 'spanish', country_code: 'ES' }, data_request: {} };
+    try {
+      const datos = await (await pedir(`${FICHAS}?${new URLSearchParams({ input_json: JSON.stringify(consulta) })}`)).json();
+      const fichas = new Map((datos.response?.store_items || []).map(ficha => [String(ficha.appid), ficha]));
+      grupo.forEach(id => {
+        const { success, type, name } = fichas.get(id) || {};
+        tipos[id] = success === 1 && name && !/dedicated server/i.test(name) ? type || 0 : -1; // 0 es un juego; -1, algo que ya no está en la tienda
+        if (tipos[id] === 0) nombres[id] ||= limpio(name);
+      });
+    } catch { /* se intenta la próxima vez */ }
+  }));
+  return ids.filter(id => tipos[id] !== 0);
+}
+
 // Lee Steam y guarda la copia. Si no se puede (Steam sin instalar o escribiendo justo ahora), vale la copia anterior
 async function sincronizar() {
   const copia = leerCopiaSteam();
   const antes = JSON.stringify(copia);
   let aviso = null;
   try {
-    const { juegos, colecciones, faltan } = leerSteam(copia.colecciones);
+    const { juegos, colecciones, faltan, sueltos } = leerSteam(copia.colecciones);
+    if (sueltos.length) (await noSonJuegos(sueltos, copia)).forEach(id => { delete juegos[id]; });
     // Steam puede vaciar esa carpeta: si un dato falta, vale el de la última vez
-    Object.entries(juegos).forEach(([id, juego]) => { juego.conseguidos = leerLogros(id) || copia.juegos[id]?.conseguidos || null; });
+    Object.entries(juegos).forEach(([id, juego]) => { juego.conseguidos = contarLogros(id) || copia.juegos[id]?.conseguidos || null; });
     Object.assign(copia, { juegos, colecciones });
     if (faltan.length) {
       const cuales = faltan.map(nombre => `«${nombre.replace(/(^| )\p{L}/gu, letra => letra.toUpperCase())}»`).join(' y ');
@@ -299,13 +356,13 @@ async function sincronizar() {
 
 // ---------- Lectura ----------
 
-// Junta Steam y lo tuyo → [{ id, nombre, estado, horas, ultima, logros, conseguidos, todosLogros, duracion, completista, aproximada, anio, terminado, salida, tienda, portada, enSteam }]
+// Junta Steam y lo tuyo → [{ id, nombre, estado, horas, ultima, logros, conseguidos, todosLogros, duracion, completista, aproximada, anio, terminado, salida, tienda, portada, enSteam, porDefecto }]
 function juntar(steam, nombres, mio) {
   const ids = new Set([...Object.keys(steam), ...Object.keys(mio.juegos)]);
   return [...ids].map(id => {
     const deSteam = steam[id];
     const apuntado = mio.juegos[id] || {};
-    const mandaLaApp = apuntado.estado && (!deSteam || deSteam.estado === (apuntado.steamDecia ?? null));
+    const mandaLaApp = apuntado.estado && (!deSteam || deSteam.porDefecto || deSteam.estado === (apuntado.steamDecia ?? null));
     return {
       id,
       nombre: apuntado.nombre || nombres[id] || `Juego ${id}`,
@@ -324,8 +381,9 @@ function juntar(steam, nombres, mio) {
       tienda: (!deSteam && apuntado.tienda) || null, // si llega a tu Steam, manda Steam
       portada: apuntado.portada || null, // null: la de Steam
       enSteam: Boolean(deSteam),
+      porDefecto: Boolean(deSteam?.porDefecto && !mandaLaApp), // nadie ha dicho todavía cómo lo lleva
     };
-  }).filter(juego => ESTADOS.includes(juego.estado)); // fuera quedan los que has quitado
+  }).filter(juego => ESTADOS.includes(juego.estado) || juego.estado === SIN_CLASIFICAR); // fuera quedan los que has quitado
 }
 
 // Un completado sin año ni fecha de final se colocaba por la última vez que jugaste: al volver a abrirlo, cambiaba de
@@ -338,14 +396,22 @@ function fijarAnios(juegos, mio) {
 }
 
 async function leer() {
-  const { juegos: steam, nombres, aviso } = await sincronizar();
+  const { juegos: steam, nombres, colecciones = {}, aviso } = await sincronizar();
   const mio = leerMio();
   let juegos = juntar(steam, nombres, mio);
   if (fijarAnios(juegos, mio)) juegos = juntar(steam, nombres, mio);
   // En la cola van pendientes y juegos a medias. Un pendiente que empiezas sale de ella (ya lo estás jugando)
   const aMedias = new Set(mio.aMedias);
   const enCola = new Set(juegos.filter(j => j.estado === 'pendiente' || (j.estado === 'jugando' && aMedias.has(j.id))).map(j => j.id));
-  return { juegos, proximos: mio.proximos.filter(id => enCola.has(id)), maxProximos: MAX_PROXIMOS, aviso };
+  const suyas = misColecciones();
+  return {
+    juegos,
+    proximos: mio.proximos.filter(id => enCola.has(id)),
+    maxProximos: MAX_PROXIMOS,
+    conLogros: suyas.some(([, , deLogros]) => deLogros), // si no, esa pestaña no sale
+    aparte: suyas.filter(([, estado]) => estado === 'aparte').map(([clave, , , nombre]) => ({ nombre, ids: colecciones[clave] || [] })),
+    aviso,
+  };
 }
 
 // ---------- Cambios (todos devuelven la lista entera, ya cambiada) ----------
@@ -410,7 +476,8 @@ async function cambiar(id, { estado, duracion, completista, anio, salida, tienda
 
 function ponerEstado(apuntado, id, estado) {
   apuntado.estado = estado;
-  apuntado.steamDecia = leerCopiaSteam().juegos[id]?.estado ?? null;
+  const deSteam = leerCopiaSteam().juegos[id];
+  apuntado.steamDecia = (!deSteam?.porDefecto && deSteam?.estado) || null;
 }
 
 // La cola entera, en su orden nuevo
@@ -445,7 +512,7 @@ async function anadir({ id, nombre, estado, proximo, tienda = null } = {}) {
   const { juegos, proximos } = await leer();
   if (proximo && proximos.length >= MAX_PROXIMOS) throw new ErrorVideojuegos(`En «Próximos» caben ${MAX_PROXIMOS}: quita uno antes o añádelo como pendiente`);
   const repetido = juegos.find(j => j.id === id || j.nombre.toLowerCase() === titulo.toLowerCase());
-  if (repetido) throw new ErrorVideojuegos(`Ya tienes «${repetido.nombre}» en ${repetido.estado === 'jugando' ? 'Jugando' : repetido.estado === 'pendiente' ? 'Pendientes' : 'Completados'}`);
+  if (repetido) throw new ErrorVideojuegos(`Ya tienes «${repetido.nombre}» en ${{ jugando: 'Jugando', pendiente: 'Pendientes', completado: 'Completados', [SIN_CLASIFICAR]: 'Sin clasificar' }[repetido.estado]}`);
   const salida = id && estado === 'pendiente' ? await salidaDe(id) : null;
   const portada = id ? null : await portadaDe(titulo);
   const mio = leerMio();
@@ -519,4 +586,4 @@ async function imagen(id, tipo) {
   return null;
 }
 
-module.exports = { ErrorVideojuegos, ESTADOS, ARCHIVO_COLECCIONES, COLECCIONES, leerCuenta, leerColecciones, leer, cambiar, ordenarProximos, buscar, portadasParaElegir, anadir, quitar, imagen };
+module.exports = { ErrorVideojuegos, ESTADOS, ARCHIVO_COLECCIONES, COLECCIONES, leerCuenta, leerColecciones, leer, logrosDe, cambiar, ordenarProximos, buscar, portadasParaElegir, anadir, quitar, imagen };

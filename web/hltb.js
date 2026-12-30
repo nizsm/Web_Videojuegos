@@ -116,7 +116,7 @@ async function preparar(texto) {
   preparada = lista.filter(j => apuntados[j.id]?.estado !== 'fuera');
   return {
     extras,
-    juegos: preparada.map(({ titulo, terminado, horas, tipo, id, suyo }) => ({ titulo, terminado, horas, tipo, id, suyo: suyo && { id: suyo.id, nombre: suyo.nombre, estado: suyo.estado } })),
+    juegos: preparada.map(({ titulo, terminado, horas, tipo, id, suyo }) => ({ titulo, terminado, horas, tipo, id, suyo: suyo && { id: suyo.id, nombre: suyo.nombre, estado: suyo.estado, porDefecto: suyo.porDefecto } })),
   };
 }
 
@@ -125,6 +125,7 @@ async function guardar(decisiones = {}) {
   if (!preparada) throw new ErrorLista('Vuelve a elegir el archivo');
   const mio = { proximos: [], juegos: {}, ...leerDatos(ARCHIVO, {}) };
   const { juegos } = await videojuegos.leer();
+  const porDefecto = new Set(juegos.filter(j => j.porDefecto).map(j => j.id));
   const ultima = new Map(juegos.map(j => [j.id, j.ultima]));
   preparada.forEach((juego, i) => {
     const decision = juego.tipo === 'dudoso' ? decisiones[i] : juego.tipo === 'esta' ? 'mismo' : 'otro';
@@ -134,6 +135,8 @@ async function guardar(decisiones = {}) {
     const apuntado = { ...mio.juegos[id] };
     if (decision === 'otro') Object.assign(apuntado, { nombre: juego.titulo, estado: 'completado', steamDecia: null });
     else if (juego.tipo === 'dudoso') apuntado.hltb = juego.titulo; // la próxima vez no se pregunta
+    // Si nadie ha dicho cómo lo lleva (ni tú ni tus colecciones), esta lista dice que está terminado
+    if (decision === 'mismo' && porDefecto.has(id)) Object.assign(apuntado, { estado: 'completado', steamDecia: null });
     if (juego.terminado > (apuntado.terminado || '')) apuntado.terminado = juego.terminado;
     // El año de la última partida se apunta solo (fijarAnios): con la fecha buena, sobra. El que corrigieras tú se queda
     if (apuntado.terminado && apuntado.anio === Number((ultima.get(id) || '').slice(0, 4))) delete apuntado.anio;

@@ -4,6 +4,9 @@ Lo que cambia en cada versión, en palabras de quien la usa. Sale en el aviso de
 
 ## 1.2
 
+- «Logros pendientes» enseña qué logros te faltan de cada juego y lo cerca que estás de tenerlos todos.
+- Tus otras colecciones de Steam pueden salir en su propia pestaña: elige cuáles en «Cambiar mis colecciones».
+- Si no tienes una colección de pendientes, ahora salen todos tus juegos: los que no has abierto, en «Pendientes», y los demás, en «Sin clasificar».
 - Importa tus juegos terminados de HowLongToBeat, también los de consola, con su fecha: abajo del todo, en «Importar de HowLongToBeat».
 - Las portadas de «Próximos a jugar» son más grandes y se encogen según añades juegos.
 - Los grupos de pendientes, más compactos.

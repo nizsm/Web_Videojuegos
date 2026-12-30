@@ -3,7 +3,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: #FFFFFF; color: var(--ink); font-family: 'Outfit', system-ui, sans-serif; }
-main { position: relative; display: flex; flex-direction: column; gap: 20px; padding: 26px 32px 24px; }
+main { position: relative; min-height: 100vh; display: flex; flex-direction: column; gap: 20px; padding: 26px 32px 24px; }
 .vista { display: flex; flex-direction: column; gap: 16px; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .head small { font-size: 14px; color: var(--muted); }

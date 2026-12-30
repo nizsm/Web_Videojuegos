@@ -12,7 +12,8 @@ const DESTINOS = [
   ['pendiente', 'Pendientes', 'Lo que quieres jugar'],
   ['completado', 'Completados', 'Lo que ya has terminado'],
   ['logros', 'Me faltan logros', 'Terminados, sin el 100 %'],
-  [null, 'No mostrar', 'No saldrán en la web'],
+  ['aparte', 'En su pestaña', 'Se verá a la derecha, con su nombre'],
+  [null, 'No usarla', 'La web no la tendrá en cuenta'],
 ];
 
 let lista = []; // [{ nombre, juegos, portadas, destino }]; destino sin definir = aún no has dicho qué es
@@ -40,21 +41,36 @@ async function abrir(cambiar) {
     // La primera vez, las que no se entienden por su nombre van sin marcar
     lista = colecciones.map(c => ({ ...c, destino: primeraVez && c.destino === null ? undefined : c.destino }));
     if (lista.length) pintar();
-    else mensaje('Todavía no tienes colecciones en Steam', 'En Steam, abre tu biblioteca, pulsa un juego con el botón derecho y añádelo a una colección. Haz, por ejemplo, una para lo que juegas, otra para lo pendiente y otra para lo terminado. Las colecciones dinámicas, las que Steam rellena sola, no se pueden leer.');
+    else mensaje('No tienes colecciones en Steam', 'No pasa nada: verás todos tus juegos. Los que nunca has abierto saldrán en «Pendientes» y los que ya has jugado, en «Sin clasificar», para que digas cuáles has terminado. Si prefieres ordenarlos en Steam, crea allí tus colecciones y vuelve a mirar (las dinámicas, las que Steam rellena sola, no se pueden leer).', 'Ver mis juegos', cambiar ? cerrar : empezarSinColecciones);
   } catch (error) {
-    mensaje('No se han podido leer tus colecciones', error.message);
+    mensaje('No se han podido leer tus colecciones', error.message, 'Seguir sin ellas', cerrar);
   }
   mostrar(true);
 }
 
-// Sin colecciones o sin Steam: se explica, y se puede volver a mirar o seguir y añadir juegos a mano
-function mensaje(titulo, texto) {
+// Sin colecciones o sin Steam: se explica, y se puede seguir o volver a mirar
+function mensaje(titulo, texto, seguir, alSeguir) {
   const centro = crear('div', 'cl-mensaje');
   const botones = crear('div', 'cl-pie');
-  botones.append(boton('cl-atras', 'Seguir sin ellas', cerrar), boton('cl-seguir', 'Volver a mirar', () => abrir(true)));
+  botones.append(boton('cl-atras', 'Volver a mirar', () => abrir(!primeraVez)), boton('cl-seguir', seguir, alSeguir));
+  const nota = crear('span');
+  nota.id = 'cl-nota';
+  nota.setAttribute('role', 'status');
+  botones.prepend(nota);
   centro.append(titular(titulo), crear('p', '', texto), botones);
   poner(null, centro);
 }
+async function empezarSinColecciones() {
+  avisar('Preparando tus juegos…');
+  try {
+    await guardarColecciones({});
+    await importar({ atras: () => abrir(true), alTerminar: terminar });
+  } catch (error) { avisar(`No se ha podido guardar: ${error.message}`); }
+}
+
+// En la última: si ninguna es de pendientes, se avisa de lo que va a salir
+const nota = () => (paso === lista.length - 1 && !lista.some(c => c.destino === 'pendiente')
+  ? 'Ninguna es de pendientes: saldrán también tus demás juegos de Steam.' : 'En Steam no cambia nada. Podrás cambiarlo cuando quieras.');
 
 function pintar() {
   const coleccion = lista[paso];
@@ -65,14 +81,14 @@ function pintar() {
   const pregunta = crear('div', 'cl-pregunta');
   pregunta.append(crear('small', '', 'Tu colección de Steam'), titular(`«${coleccion.nombre}»`),
     crear('p', '', `${coleccion.juegos === 1 ? '1 juego' : `${coleccion.juegos} juegos`}. ¿Qué guardas aquí?`),
-    opciones(DESTINOS, coleccion.destino, destino => { coleccion.destino = destino; seguir.disabled = false; }));
+    opciones(DESTINOS, coleccion.destino, destino => { coleccion.destino = destino; seguir.disabled = false; avisar(nota()); }));
 
   const centro = crear('div', 'cl-centro');
   centro.append(portadas(coleccion.portadas), pregunta);
   const volver = paso > 0 ? boton('cl-atras', 'Atrás', () => ir(-1)) : !primeraVez && boton('cl-atras', 'Cancelar', cerrar);
   // La primera vez faltan, además, los dos pasos del historial
   poner(coleccion.portadas[0], pasos(paso + 1, lista.length + (primeraVez ? 2 : 0), `Colección ${paso + 1} de ${lista.length}`), centro,
-    pie('En Steam no cambia nada. Podrás cambiarlo cuando quieras.', ...(volver ? [volver] : []), seguir));
+    pie(nota(), ...(volver ? [volver] : []), seguir));
 }
 
 function ir(cuanto) {

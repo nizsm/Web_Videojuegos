@@ -101,6 +101,11 @@
 /* El número, en su pastilla, para que no se confunda con el nombre */
 .vj-pestana span { min-width: 24px; padding: 2px 8px; border-radius: 99px; background: #EEF1F4; font-size: 13px; font-weight: 500; color: var(--acento); text-align: center; }
 .vj-pestana[aria-pressed="true"] span { background: rgba(255, 255, 255, 0.2); color: #FFFFFF; }
+/* Las que no tiene todo el mundo, separadas por una raya */
+.vj-otras { display: contents; }
+.vj-otras::before { content: ''; width: 1px; height: 26px; background: var(--line); }
+.vj-otras[hidden] { display: none; }
+.vj-pestana[hidden] { display: none; }
 .vj-barra small { font-size: 14px; color: var(--muted); }
 .vj-barra select { min-height: 38px; margin-left: auto; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: #FFFFFF; font: inherit; font-size: 14px; color: var(--ink); }
 .vj-barra select[hidden] { display: none; }
@@ -118,8 +123,9 @@
 /* Apuntar duraciones seguidas */
 .vj-apuntar { display: flex; flex-direction: column; gap: 6px; height: 100%; }
 .vj-apuntar a { margin-top: auto; font-size: 13px; color: var(--acento); }
-.vj-apuntar input { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 14px; }
-.vj-apuntar.hecho input { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, #FFFFFF); font-weight: 700; }
+.vj-apuntar :is(input, select) { width: 100%; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 14px; }
+.vj-apuntar select { margin-top: auto; padding: 0 2px; font-size: 13px; }
+.vj-apuntar.hecho :is(input, select) { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, #FFFFFF); font-weight: 700; }
 /* Completados: el año abierto y, al lado, todos los años como partidas guardadas */
 .vj-partidas { flex: 1; display: grid; gap: 18px; }
 .vj-abierto { min-width: 0; padding: 18px 24px; border-radius: 20px; background: var(--soft); }
@@ -137,6 +143,34 @@
 .vj-ranura-portadas { flex: none; display: flex; gap: 7px; }
 .vj-ranura-portadas .vj-portada { width: 60px; border-radius: 6px; box-shadow: 0 2px 8px #00000088; }
 .vj-ranura-portadas .co-sin-portada { font-size: 10px; }
+/* Logros pendientes: lo que falta del juego abierto y, al lado, todos con su barra */
+.vj-logros { flex: 1; display: grid; gap: 18px; }
+.vj-progreso { display: block; height: 8px; border-radius: 99px; overflow: hidden; background: #DCE3E9; }
+.vj-progreso i { display: block; height: 100%; border-radius: 99px; background: var(--acento); }
+.vj-logros-abierto { min-width: 0; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; background: var(--soft); }
+.vj-logros-cabecera { flex: none; display: flex; align-items: center; gap: 26px; padding: 20px 26px; background: linear-gradient(90deg, #10161DF2 25%, #10161D88), var(--fondo) center / cover, #10161D; color: #FFFFFF; }
+.vj-logros-cabecera .vj-juego { flex: none; width: 118px; }
+.vj-logros-cabecera .vj-rapida strong { display: none; }
+.vj-logros-cabecera div { flex: 1; min-width: 0; }
+.vj-logros-cabecera h2 { font-size: 32px; line-height: 1.1; overflow-wrap: break-word; }
+.vj-logros-cabecera p { margin: 6px 0 16px; font-size: 16px; color: #D5E0E8; }
+.vj-logros-cabecera > b { font-size: 56px; white-space: nowrap; color: #7DD3FC; }
+.vj-logros-cabecera .vj-progreso { background: #FFFFFF33; }
+.vj-logros-cabecera .vj-progreso i { background: #7DD3FC; }
+.vj-logros-lista { max-height: 460px; padding: 18px 26px; overflow-y: auto; scrollbar-width: thin; } /* si le faltan muchos, se desplaza solo la lista */
+.vj-logros-lista h3 { font-size: 20px; }
+.vj-logros-lista ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px 26px; margin: 12px 0 24px; padding: 0; list-style: none; }
+.vj-logros-lista ul:last-child { margin-bottom: 0; }
+.vj-logros-lista li { min-width: 0; display: flex; align-items: center; gap: 14px; }
+.vj-logros-lista img { flex: none; width: 58px; height: 58px; border-radius: 10px; background: #DCE3E9; }
+.vj-logros-lista li div { min-width: 0; }
+.vj-logros-lista li b { display: block; font-size: 16px; line-height: 1.2; overflow-wrap: break-word; }
+.vj-logros-lista li span { font-size: 14px; line-height: 1.25; color: var(--muted); }
+.vj-oculto { padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--acento); text-decoration: underline; cursor: pointer; }
+.vj-logros-juegos { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 16px 18px; align-content: start; }
+.vj-logros-juegos [aria-pressed="true"] .vj-portada { box-shadow: 0 0 0 4px #7DD3FC; }
+.vj-cifras { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin: 8px 0 5px; font-size: 14px; line-height: 18px; white-space: nowrap; color: var(--muted); }
+.vj-cifras b { font-size: 15px; color: var(--ink); }
 /* Fuera de los pendientes, el panel se encoge a una franja */
 .vj-compacto .vj-panel { gap: 24px; min-height: 116px; padding: 16px 24px; }
 .vj-compacto .vj-medias, .vj-compacto .vj-ahora p, .vj-compacto .vj-proximos small, .vj-compacto .vj-proximos .vj-titulo, .vj-compacto .vj-hueco { display: none; }
@@ -170,6 +204,12 @@
   #vista-videojuegos:not([hidden]):has(.vj-partidas) { min-height: calc(100vh - 50px); }
   .vj-partidas { grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); gap: 26px; }
   .vj-abierto-juegos { --ancho: min((100% - (var(--columnas) - 1) * 14px) / var(--columnas), ((100vh - 410px) / var(--filas) - 14px) * 2 / 3); grid-template-columns: repeat(var(--columnas), var(--ancho)); justify-content: space-between; gap: 14px 0; }
+  /* Y los logros */
+  #vista-videojuegos:not([hidden]):has(.vj-logros) { height: calc(100vh - 50px); }
+  #vista-videojuegos:has(.vj-logros) .vj-contenido { min-height: 0; }
+  .vj-logros { min-height: 0; grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); grid-template-rows: minmax(0, 1fr); }
+  .vj-logros-lista { flex: 1; min-height: 0; max-height: none; }
+  .vj-logros-juegos { --ancho: min((100% - (var(--columnas) - 1) * 18px) / var(--columnas), ((100vh - 320px) / var(--filas) - 55px) * 2 / 3); grid-template-columns: repeat(var(--columnas), var(--ancho)); justify-content: space-between; align-content: space-between; column-gap: 0; }
   .vj-ranuras { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(76px, 1fr); }
   .vj-ranura-portadas .vj-portada { width: min(67px, (100vh - 320px) / 6 * 0.45); }
 }
@@ -214,6 +254,11 @@
   .vj-dos-filas, .vj-rejilla { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 12px; }
   .vj-dos-filas { row-gap: 0; }
   .vj-abierto { padding: 14px; }
+  .vj-logros-cabecera { flex-wrap: wrap; gap: 14px; padding: 14px; }
+  .vj-logros-cabecera .vj-juego { width: 80px; }
+  .vj-logros-cabecera h2 { font-size: 22px; }
+  .vj-logros-cabecera > b { font-size: 34px; }
+  .vj-logros-lista { padding: 14px; }
   .vj-ranura-portadas .vj-portada:nth-child(3) { display: none; }
   .vj-abierto-juegos { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
 }

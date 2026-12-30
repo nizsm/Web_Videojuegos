@@ -120,7 +120,7 @@ function preguntar(n) {
 function resumir() {
   const entran = lista.map((j, i) => ({ ...j, que: j.tipo === 'dudoso' ? decisiones[i] : j.tipo === 'esta' ? 'mismo' : 'otro' })).filter(j => j.que !== 'no');
   const estaban = entran.filter(j => j.que === 'mismo');
-  const sinTerminar = estaban.filter(j => EN[j.suyo.estado]).length;
+  const sinTerminar = estaban.filter(j => EN[j.suyo.estado] && !j.suyo.porDefecto).length;
   const sinFecha = entran.filter(j => !j.terminado).length;
   const importa = boton('cl-seguir', `Importar ${cuantos(entran.length, 'juego', 'juegos')}`, () => guardar(importa));
   importa.disabled = !entran.length;

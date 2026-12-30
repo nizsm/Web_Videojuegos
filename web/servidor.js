@@ -38,10 +38,11 @@ class Aviso extends Error {}
 
 // ---------- Tus colecciones de Steam ----------
 // Cada persona ordena su Steam a su manera y les pone el nombre que quiere. Aquí se dice, una vez, qué es cada una:
-//   data/videojuegos-colecciones.json → [['backlog', 'pendiente'], ['caza de logros', 'completado', true]]
+//   data/videojuegos-colecciones.json → [['backlog', 'pendiente'], ['caza de logros', 'completado', true], ['terror', 'aparte', false, 'Terror']]
 // En ese orden manda la primera si un juego está en varias: jugando, completado, pendiente y, al final, los logros.
+// Las que van «aparte» salen en su propia pestaña. Si ninguna es de pendientes, sale toda la biblioteca (videojuegos.js)
 
-const DESTINOS = ['jugando', 'completado', 'pendiente', 'logros'];
+const DESTINOS = ['jugando', 'completado', 'pendiente', 'logros', 'aparte'];
 // Lo que parece por su nombre, para proponerlo ya marcado. Se mira en este orden
 const PISTAS = [
   ['pendiente', /sin (terminar|acabar|empezar|jugar)|pendient|por jugar|backlog|to play|unplayed|unfinished/],
@@ -57,7 +58,9 @@ const parece = nombre => {
 function verColecciones() {
   let suyas;
   try {
-    suyas = videojuegos.leerColecciones(videojuegos.leerCuenta().carpeta, nombre => nombre);
+    // Por «Ocultos» no se pregunta: si los has escondido en Steam, aquí tampoco se ven
+    suyas = videojuegos.leerColecciones(videojuegos.leerCuenta().carpeta, (nombre, clave) => (clave === 'user-collections.hidden' ? '' : nombre));
+    delete suyas[''];
   } catch (error) {
     console.error('No se pudo leer Steam:', error.message);
     throw new Aviso('No encuentro Steam en este ordenador. Tiene que estar instalado y haberse abierto con tu cuenta');
@@ -79,7 +82,10 @@ async function guardarColecciones(elegidas) {
   const pares = Object.entries(elegidas || {}).filter(([, destino]) => destino !== null);
   if (pares.some(([, destino]) => !DESTINOS.includes(destino))) throw new Aviso('Eso no se puede elegir');
   pares.sort(([, a], [, b]) => DESTINOS.indexOf(a) - DESTINOS.indexOf(b));
-  guardarDatos(videojuegos.ARCHIVO_COLECCIONES, pares.map(([nombre, destino]) => (destino === 'logros' ? [nombre.toLowerCase(), 'completado', true] : [nombre.toLowerCase(), destino])));
+  guardarDatos(videojuegos.ARCHIVO_COLECCIONES, pares.map(([nombre, destino]) => {
+    if (destino === 'logros') return [nombre.toLowerCase(), 'completado', true];
+    return destino === 'aparte' ? [nombre.toLowerCase(), destino, false, nombre] : [nombre.toLowerCase(), destino];
+  }));
   return videojuegos.leer();
 }
 
@@ -162,6 +168,8 @@ async function api(req, { pathname, searchParams }) {
   if (req.method === 'GET') {
     if (ruta === '/api/videojuegos') return videojuegos.leer();
     if (ruta === '/api/videojuegos/buscar') return videojuegos.buscar((searchParams.get('texto') || '').trim().slice(0, 100));
+    const [, deLogros] = ruta.match(/^\/api\/videojuegos\/(m?\d{1,15})\/logros$/) || [];
+    if (deLogros) return videojuegos.logrosDe(deLogros);
     if (ruta === '/api/colecciones') return verColecciones();
     if (ruta === '/api/version') return verVersion();
   }

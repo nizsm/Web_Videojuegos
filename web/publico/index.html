@@ -35,12 +35,14 @@
       <button type="button" class="btn light" id="vj-actualizar">Actualizar desde Steam</button>
     </div>
   </div>
-  <!-- Jugando ahora, a medias y próximos; fuera de «Pendientes» se encoge a una franja -->
+  <!-- Jugando ahora, también jugando y próximos; fuera de «Pendientes» se encoge a una franja -->
   <div class="vj-panel" id="vj-panel"></div>
   <div class="vj-barra">
     <button type="button" class="vj-pestana" data-vj-pestana="pendientes">Pendientes <span></span></button>
     <button type="button" class="vj-pestana" data-vj-pestana="completados">Completados <span></span></button>
     <button type="button" class="vj-pestana" data-vj-pestana="logros">Logros pendientes <span></span></button>
+    <!-- Las demás pestañas («Sin clasificar» y las colecciones aparte): las pone videojuegos.js -->
+    <span class="vj-otras" id="vj-otras"></span>
     <small id="vj-datos"></small>
     <select id="vj-orden" aria-label="Ordenar los pendientes">
       <option value="cortos">Más cortos primero</option>
@@ -68,6 +70,7 @@
           <option value="jugando">Jugando</option>
           <option value="pendiente">Pendiente</option>
           <option value="completado">Completado</option>
+          <option value="sin" hidden>Sin clasificar</option>
         </select>
       </label>
       <label id="vj-ficha-puesto">En «Próximos»

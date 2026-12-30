@@ -11,6 +11,7 @@ async function peticion(ruta, metodo = 'GET', cuerpo) {
 
 // Todos los cambios devuelven la lista entera
 export const obtenerVideojuegos = () => peticion('/api/videojuegos');
+export const obtenerLogros = id => peticion(`/api/videojuegos/${id}/logros`);
 export const cambiarVideojuego = (id, cambios) => peticion(`/api/videojuegos/${id}`, 'PUT', cambios);
 export const ordenarProximos = ids => peticion('/api/videojuegos/proximos', 'PUT', { ids });
 export const buscarVideojuego = texto => peticion(`/api/videojuegos/buscar?${new URLSearchParams({ texto })}`);
