@@ -51,7 +51,7 @@ function elegir() {
 
   const instrucciones = crear('ol', 'hl-pasos');
   instrucciones.append(...[
-    ['Descarga tu lista', 'En HowLongToBeat, entra en las opciones de tu cuenta y exporta tus juegos. Se descarga un archivo .csv', abrir],
+    ['Descarga tu lista', 'Con tu cuenta abierta, entra en «Options». En «Manage Game Lists», busca «Export Games List» y pulsa «All Playthrough Data». Se descarga un archivo .csv', abrir],
     ['Elige aquí el archivo', 'O arrástralo a esta pantalla. Se lee en tu PC: tu lista no se envía a ningún sitio', boton('hl-boton hl-lleno', 'Elegir archivo', () => archivo.click())],
   ].map(([nombre, detalle, accion], i) => {
     const li = crear('li');
