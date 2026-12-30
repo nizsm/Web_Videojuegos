@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Videojuegos</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -6 36 36' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Crect x='-6' y='-6' width='36' height='36' rx='9' fill='%232A475E' stroke='none'/%3E%3Crect x='2' y='7' width='20' height='11' rx='5.5'/%3E%3Cpath d='M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="videojuegos.css">
+<link rel="stylesheet" href="colecciones.css">
+<script type="module">
+  import { cargarVideojuegos } from './videojuegos.js';
+  import { iniciar } from './colecciones.js';
+  iniciar(cargarVideojuegos); // la primera vez pregunta antes qué es cada colección
+</script>
+<script src="actualizar.js" defer></script>
+</head>
+<body class="cargando">
+<main>
+<!-- Aviso de versión nueva o de novedades; lo rellena actualizar.js -->
+<div class="actualizar" id="actualizar" role="status" hidden></div>
+<!-- De la app: no se cambia aquí -->
+<section class="vista" id="vista-videojuegos">
+  <div class="head">
+    <span class="sec-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/></svg></span>
+    <div>
+      <small>Steam y HowLongToBeat</small>
+      <h1>Videojuegos</h1>
+    </div>
+    <div class="co-controles">
+      <input type="search" id="vj-buscar" placeholder="Buscar juego…" aria-label="Buscar en tus juegos" autocomplete="off">
+      <button type="button" class="btn light" id="vj-anadir">＋ Añadir juego</button>
+      <button type="button" class="btn light" id="vj-actualizar">Actualizar desde Steam</button>
+    </div>
+  </div>
+  <!-- Jugando ahora, a medias y próximos; fuera de «Pendientes» se encoge a una franja -->
+  <div class="vj-panel" id="vj-panel"></div>
+  <div class="vj-barra">
+    <button type="button" class="vj-pestana" data-vj-pestana="pendientes">Pendientes <span></span></button>
+    <button type="button" class="vj-pestana" data-vj-pestana="completados">Completados <span></span></button>
+    <button type="button" class="vj-pestana" data-vj-pestana="logros">Logros pendientes <span></span></button>
+    <small id="vj-datos"></small>
+    <select id="vj-orden" aria-label="Ordenar los pendientes">
+      <option value="cortos">Más cortos primero</option>
+      <option value="largos">Más largos primero</option>
+      <option value="nombre">Por nombre</option>
+    </select>
+  </div>
+  <div class="vj-contenido" id="vj-contenido"></div>
+  <p class="co-aviso" id="vj-aviso" role="status"></p>
+</section>
+<dialog id="dialogo-videojuego">
+  <form id="form-videojuego">
+    <div class="vj-ficha">
+      <div id="vj-ficha-portada"></div>
+      <div>
+        <h2 id="vj-ficha-nombre"></h2>
+        <p class="nota" id="vj-ficha-datos"></p>
+        <a class="btn light" id="vj-ficha-jugar">▶ Jugar</a>
+        <button type="button" class="btn light" id="vj-ficha-caratula">Cambiar portada</button>
+      </div>
+    </div>
+    <div class="fila">
+      <label>Estado
+        <select name="estado">
+          <option value="jugando">Jugando</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="completado">Completado</option>
+        </select>
+      </label>
+      <label id="vj-ficha-puesto">En «Próximos»
+        <select name="puesto"></select>
+      </label>
+      <label id="vj-ficha-anio">Año en que lo terminaste
+        <input type="number" name="anio" min="1980" step="1">
+      </label>
+      <label id="vj-ficha-salida">Cuándo podrás jugarlo
+        <input type="date" name="salida">
+      </label>
+    </div>
+    <label id="vj-ficha-tienda">Dónde lo tienes
+      <select name="tienda">
+        <option value="">En Steam, pero aún no ha llegado</option>
+        <option>Battle.net</option>
+        <option>Consola</option>
+        <option>EA App</option>
+        <option>Epic Games</option>
+        <option>GOG</option>
+        <option>Rockstar Games</option>
+        <option>Ubisoft Connect</option>
+        <option>Xbox (PC)</option>
+        <option>Fuera de Steam</option>
+      </select>
+    </label>
+    <div class="fila">
+      <label>Historia principal (h)
+        <input type="number" name="duracion" min="0.5" max="2000" step="0.5">
+      </label>
+      <label>Completista, 100 % (h)
+        <input type="number" name="completista" min="0.5" max="5000" step="0.5">
+      </label>
+    </div>
+    <label class="daw-check" id="vj-ficha-logros"><input type="checkbox" name="todosLogros"> Tengo todos los logros</label>
+    <a class="enlace-notion" id="vj-ficha-hltb" target="_blank" rel="noopener">Buscar su duración en HowLongToBeat ↗</a>
+    <p class="nota" id="vj-ficha-error" role="alert"></p>
+    <div class="botones">
+      <button type="button" class="btn light" id="vj-ficha-quitar">Quitar de aquí</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn light" id="vj-ficha-cancelar">Cancelar</button>
+      <button type="submit" class="btn dark">Guardar</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="dialogo-videojuego-nuevo">
+  <form id="form-videojuego-nuevo">
+    <h2>Añadir un juego</h2>
+    <div class="fila">
+      <label>Nombre
+        <input type="text" name="nombre" required maxlength="100" autocomplete="off">
+      </label>
+      <label>Estado
+        <select name="estado">
+          <option value="pendiente">Pendiente</option>
+          <option value="proximo">Próximo a jugar</option>
+          <option value="jugando">Jugando</option>
+          <option value="completado">Completado</option>
+        </select>
+      </label>
+    </div>
+    <label>Dónde lo tienes
+      <select name="tienda">
+        <option value="">En Steam (o lo tendré)</option>
+        <option>Battle.net</option>
+        <option>Consola</option>
+        <option>EA App</option>
+        <option>Epic Games</option>
+        <option>GOG</option>
+        <option>Rockstar Games</option>
+        <option>Ubisoft Connect</option>
+        <option>Xbox (PC)</option>
+        <option>Fuera de Steam</option>
+      </select>
+    </label>
+    <p class="nota">Se busca en la tienda de Steam para ponerle la portada, aunque aún no haya salido o lo juegues en otro sitio.</p>
+    <div class="vj-resultados" id="vj-nuevo-resultados"></div>
+    <p class="nota" id="vj-nuevo-error" role="status"></p>
+    <div class="botones">
+      <span class="spacer"></span>
+      <button type="button" class="btn light" id="vj-nuevo-cancelar">Cancelar</button>
+      <button type="submit" class="btn dark">Buscar</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="dialogo-imagen" class="im-dialogo">
+  <form id="form-imagen">
+    <h2 id="imagen-titulo">Cambiar imagen</h2>
+    <div class="im-buscar">
+      <input type="search" name="q" maxlength="120" autocomplete="off" aria-label="Qué buscar">
+      <button type="button" class="btn dark" id="imagen-buscar">Buscar</button>
+    </div>
+    <div class="im-opciones" id="imagen-opciones"></div>
+    <p class="nota" id="imagen-aviso" role="status"></p>
+    <label>O pega el enlace de una imagen
+      <input type="url" name="enlace" maxlength="1000" placeholder="https://…" autocomplete="off">
+    </label>
+    <div class="botones">
+      <button type="button" class="btn light" id="imagen-quitar" hidden>Quitar imagen</button>
+      <span class="nota" id="imagen-nota"></span>
+      <span class="spacer"></span>
+      <button type="button" class="btn light" id="imagen-cancelar">Cancelar</button>
+      <button type="submit" class="btn dark">Usar esta</button>
+    </div>
+  </form>
+</dialog>
+<!-- Fin de lo de la app -->
+<span id="videojuegos-resumen" hidden></span> <!-- en la app es el resumen del menú; videojuegos.js lo necesita -->
+<footer><button type="button" id="cambiar-colecciones">Cambiar mis colecciones</button><span id="version"></span></footer>
+</main>
+<!-- Qué es cada colección de Steam; la rellena colecciones.js -->
+<section class="colecciones" id="colecciones" aria-label="Tus colecciones de Steam" hidden></section>
+</body>
+</html>

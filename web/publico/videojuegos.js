@@ -1,0 +1,586 @@
+// Videojuegos (29/12, mezcla de los diseños 1, 3 y 4): tu biblioteca de Steam para ver lo que juegas y elegir lo siguiente.
+// Arriba, el panel: jugando ahora, a medias y los próximos. Debajo, tres pestañas: pendientes repartidos por lo que duran,
+// completados por años y logros pendientes. Al pulsar un juego se abre su ficha, donde se cambia todo.
+// Los datos y las reglas están en el servidor (videojuegos.js); cada cambio devuelve la lista entera y se vuelve a dibujar.
+
+import { obtenerVideojuegos, cambiarVideojuego, ordenarProximos, buscarVideojuego, anadirVideojuego, quitarVideojuego } from './api.js';
+import { elegirImagen } from './elegir-imagen.js';
+
+// Los grupos de pendientes, por horas de historia
+const TRAMOS = [
+  { id: 'corto', nombre: 'Para un fin de semana', detalle: 'hasta 10 h', hasta: 10 },
+  { id: 'medio', nombre: 'Para un par de semanas', detalle: 'de 10 a 20 h', hasta: 20 },
+  { id: 'largo', nombre: 'Para un mes largo', detalle: 'más de 20 h', hasta: Infinity },
+  { id: 'sin', nombre: 'Sin duración', detalle: 'apunta sus horas' },
+];
+const ESTADOS = { jugando: 'Jugando', pendiente: 'Pendiente', completado: 'Completado' };
+const ORDENES = {
+  cortos: (a, b) => (a.duracion || 9999) - (b.duracion || 9999) || porNombre(a, b),
+  largos: (a, b) => (b.duracion || 0) - (a.duracion || 0) || porNombre(a, b),
+  nombre: (a, b) => porNombre(a, b),
+};
+const $ = id => document.getElementById(id);
+
+let datos = null;       // lo que manda el servidor
+let pestana = 'pendientes';
+let tramoAbierto = null; // id del grupo que se ve entero; null = los grupos en columnas
+let anioAbierto;        // el año que se ve en «Completados»; al entrar, el último
+let fichaDe = null;     // el juego de la ficha abierta
+let arrastrado = null;  // id del juego que se está arrastrando
+
+// ---------- Cálculos ----------
+
+const con = estado => datos.juegos.filter(j => j.estado === estado);
+const juegoDe = id => datos.juegos.find(j => j.id === id);
+const proximos = () => datos.proximos.map(juegoDe).filter(Boolean);
+const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true });
+const porUltima = (a, b) => (b.ultima || '').localeCompare(a.ultima || '') || porNombre(a, b);
+const sinTildes = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const tramoDe = j => (j.duracion ? TRAMOS.find(t => j.duracion <= t.hasta) : TRAMOS[3]);
+// Cuándo se terminó: el día de tu lista de HowLongToBeat o, si no está, la última vez que lo jugaste. El año de la ficha manda
+const finDe = j => j.terminado || j.ultima || '';
+const anioDe = j => j.anio || Number(finDe(j).slice(0, 4)) || null;
+const porFin = (a, b) => finDe(b).localeCompare(finDe(a)) || porNombre(a, b);
+const busqueda = () => sinTildes($('vj-buscar').value.trim());
+const redondo = n => n.toLocaleString('es-ES', { maximumFractionDigits: n < 10 ? 1 : 0, useGrouping: 'always' });
+const suma = (juegos, dato) => redondo(juegos.reduce((total, j) => total + (j[dato] || 0), 0));
+const cuantos = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const fechaCorta = dia => new Date(`${dia}T12:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+// Un pendiente que aún no está en tu Steam (comprado por adelantado, por ejemplo). Al llegar, deja de cumplirse solo
+const fueraDeSteam = j => j.estado === 'pendiente' && !j.enSteam;
+const porLlegar = j => fueraDeSteam(j) && !j.tienda; // si tiene tienda, ya lo tienes en otro sitio
+const hoy = () => new Date().toLocaleDateString('sv'); // AAAA-MM-DD
+const textoSalida = j => (fueraDeSteam(j) && j.salida ? `${j.salida > hoy() ? 'Sale' : 'Salió'} el ${fechaCorta(j.salida)}` : null);
+const enHLTB = j => `https://howlongtobeat.com/?q=${encodeURIComponent(j.nombre)}`;
+
+// ---------- Piezas ----------
+
+function crear(etiqueta, clase, texto) {
+  const nodo = document.createElement(etiqueta);
+  if (clase) nodo.className = clase;
+  if (texto !== undefined) nodo.textContent = texto;
+  return nodo;
+}
+function boton(clase, texto, alPulsar) {
+  const nodo = crear('button', clase, texto);
+  nodo.type = 'button';
+  nodo.addEventListener('click', alPulsar);
+  return nodo;
+}
+function enlace(clase, texto, direccion, fuera) {
+  const nodo = crear('a', clase, texto);
+  nodo.href = direccion;
+  if (fuera) { nodo.target = '_blank'; nodo.rel = 'noopener'; }
+  return nodo;
+}
+let quitarAviso;
+function avisar(texto, segundos = 6) {
+  $('vj-aviso').textContent = texto;
+  clearTimeout(quitarAviso);
+  quitarAviso = setTimeout(() => { $('vj-aviso').textContent = ''; }, segundos * 1000);
+}
+
+// La portada; si no hay (o no carga), una tarjeta con el título
+function portada(juego) {
+  const caja = crear('span', 'vj-portada');
+  const sinPortada = () => { caja.querySelector('img')?.remove(); caja.prepend(crear('span', 'co-sin-portada', juego.nombre)); };
+  if (!juego.portada && !/^\d+$/.test(juego.id)) { sinPortada(); return caja; }
+  const img = crear('img');
+  img.alt = '';
+  img.draggable = false; // se arrastra la tarjeta, no la imagen
+  img.addEventListener('error', sinPortada);
+  img.src = juego.portada || `/videojuegos-imagen/portada/${juego.id}`;
+  caja.appendChild(img);
+  return caja;
+}
+
+// Lo que dura, bajo la portada. Solo se ve en pantallas táctiles (CSS): con ratón ya sale en la ficha rápida
+function duraciones(juego) {
+  const caja = crear('span', 'vj-dura');
+  const linea = (nombre, horas) => {
+    const fila = crear('span', '', nombre);
+    fila.appendChild(crear('b', '', horas || '—'));
+    return fila;
+  };
+  caja.append(linea('Historia', etiquetaDuracion(juego)), linea('100 %', juego.completista && `${redondo(juego.completista)} h`));
+  return caja;
+}
+
+// Ficha rápida (efecto 4, 30/12): al pasar el ratón, la portada se oscurece y enseña sus datos. Se ve con CSS (.vj-rapida)
+function fichaRapida(juego, conNombre) {
+  const caja = crear('span', 'vj-rapida');
+  const dato = (nombre, valor) => {
+    const fila = crear('span', '', nombre);
+    fila.appendChild(crear('b', '', valor || '—'));
+    caja.appendChild(fila);
+  };
+  if (conNombre) caja.appendChild(crear('strong', '', juego.nombre));
+  // En los completados, solo el día y las horas, sin rótulos: así caben los nombres largos
+  if (juego.estado === 'completado') {
+    if (finDe(juego)) caja.appendChild(crear('span', '', fechaCorta(finDe(juego))));
+    if (juego.horas) caja.appendChild(crear('b', '', `${redondo(juego.horas)} h`));
+    return caja;
+  }
+  if (porLlegar(juego)) dato('Sale', juego.salida && fechaCorta(juego.salida));
+  else dato('Jugadas', (juego.horas || juego.enSteam) && `${redondo(juego.horas)} h`);
+  dato('Historia', etiquetaDuracion(juego));
+  dato('100 %', juego.completista && `${redondo(juego.completista)} h`);
+  return caja;
+}
+
+// Un juego con su portada: al pulsarlo se abre la ficha. «etiqueta» va sobre la portada; «dura» pone debajo sus horas
+function tarjeta(juego, { titulo = true, etiqueta, dura } = {}) {
+  const b = boton('vj-juego', undefined, () => abrirFicha(juego));
+  b.dataset.id = juego.id;
+  b.setAttribute('aria-label', [juego.nombre, etiqueta, dura && `historia ${etiquetaDuracion(juego)}`, dura && juego.completista && `al 100 % ${redondo(juego.completista)} h`, porLlegar(juego) && 'aún no está en Steam', juego.tienda, textoSalida(juego), juego.todosLogros && 'todos los logros conseguidos'].filter(Boolean).join(', '));
+  const caja = portada(juego);
+  if (porLlegar(juego)) { b.classList.add('por-llegar'); caja.appendChild(crear('span', 'vj-franja', 'Aún no en Steam')); }
+  else if (juego.tienda && juego.estado === 'pendiente') caja.appendChild(crear('span', 'vj-franja vj-tienda', juego.tienda));
+  if (etiqueta) caja.appendChild(crear('span', 'vj-horas', etiqueta));
+  if (juego.todosLogros) caja.appendChild(crear('span', 'vj-cien'));
+  caja.appendChild(fichaRapida(juego, !titulo));
+  b.appendChild(caja);
+  if (dura) b.appendChild(duraciones(juego));
+  if (titulo) b.appendChild(crear('span', 'vj-titulo', juego.nombre));
+  arrastrable(b, juego);
+  return b;
+}
+// Los pendientes y los que tienes a medias se pueden arrastrar a «Próximos»
+function arrastrable(nodo, juego) {
+  if (juego.estado === 'completado') return;
+  nodo.draggable = true;
+  nodo.addEventListener('dragstart', evento => {
+    arrastrado = juego.id;
+    evento.dataTransfer.setData('text/plain', juego.nombre);
+    evento.dataTransfer.effectAllowed = 'move';
+    $('vista-videojuegos').classList.add('vj-arrastrando');
+  });
+  nodo.addEventListener('dragend', () => { arrastrado = null; $('vista-videojuegos').classList.remove('vj-arrastrando'); });
+}
+const etiquetaDuracion = j => (j.duracion ? `${j.aproximada ? '≈ ' : ''}${redondo(j.duracion)} h` : undefined);
+
+// ---------- Dibujo ----------
+
+function pintar() {
+  const jugando = con('jugando').sort(porUltima);
+  const pendientes = con('pendiente');
+  const completados = con('completado');
+  const logros = datos.juegos.filter(j => j.logros);
+  const buscando = Boolean(busqueda());
+  $('videojuegos-resumen').textContent = `${jugando.length} jugando · ${cuantos(pendientes.length, 'pendiente', 'pendientes')}`;
+  if ($('vista-videojuegos').hidden) return; // en otra sección solo hace falta el resumen del menú (al entrar aquí se vuelve a cargar)
+
+  $('vista-videojuegos').classList.toggle('vj-compacto', buscando || pestana !== 'pendientes' || Boolean(tramoAbierto));
+  pintarPanel(jugando);
+
+  const totales = { pendientes: pendientes.length, completados: completados.length, logros: logros.length };
+  document.querySelectorAll('[data-vj-pestana]').forEach(b => {
+    b.setAttribute('aria-pressed', !buscando && b.dataset.vjPestana === pestana);
+    b.querySelector('span').textContent = totales[b.dataset.vjPestana];
+  });
+  $('vj-orden').hidden = buscando || pestana !== 'pendientes';
+  if (buscando) pintarBusqueda();
+  else if (pestana === 'pendientes') pintarPendientes(pendientes);
+  else if (pestana === 'completados') pintarCompletados(completados);
+  else pintarLogros(logros);
+}
+
+function pintarPanel(jugando) {
+  const caja = $('vj-panel');
+  const cola = proximos();
+  const actual = jugando[0];
+  const otros = jugando.slice(1).filter(j => !cola.includes(j)); // los que has puesto en la cola se ven allí
+  caja.style.setProperty('--fondo', actual?.enSteam ? `url("/videojuegos-imagen/fondo/${actual.id}")` : 'none');
+
+  const ahora = crear('div', 'vj-ahora');
+  const textos = crear('div', 'vj-ahora-textos');
+  textos.appendChild(crear('span', 'vj-etiqueta', 'Jugando ahora'));
+  if (actual) {
+    textos.append(crear('h2', '', actual.nombre), crear('p', '', [
+      actual.horas ? `${redondo(actual.horas)} h jugadas` : 'Sin horas en Steam',
+      actual.duracion && `dura unas ${redondo(actual.duracion)} h`,
+      actual.ultima && `última vez ${fechaCorta(actual.ultima)}`].filter(Boolean).join(' · ')));
+    const botones = crear('div', 'vj-botones');
+    if (actual.enSteam) botones.appendChild(enlace('btn co-leer', '▶ Jugar', `steam://rungameid/${actual.id}`));
+    botones.appendChild(boton('btn co-marcar', '✓ Lo he terminado', () => terminar(actual)));
+    textos.appendChild(botones);
+    ahora.append(tarjeta(actual, { titulo: false }), textos);
+  } else {
+    textos.append(crear('h2', '', 'Nada empezado'), crear('p', '', 'Abre la ficha de un juego y ponlo en «Jugando».'));
+    ahora.appendChild(textos);
+  }
+
+  const partes = [ahora];
+  if (otros.length) {
+    const medias = crear('div', 'vj-medias');
+    const lista = crear('div', 'vj-medias-lista');
+    lista.append(...otros.map(j => {
+      const b = boton('vj-media', undefined, () => abrirFicha(j));
+      const datosJuego = crear('span');
+      datosJuego.append(crear('b', '', j.nombre), crear('small', '', [j.horas ? `${redondo(j.horas)} h` : null, j.ultima && fechaCorta(j.ultima)].filter(Boolean).join(' · ')));
+      b.append(portada(j), datosJuego);
+      arrastrable(b, j);
+      return b;
+    }));
+    medias.append(crear('h3', 'vj-etiqueta', 'También a medias'), lista);
+    partes.push(medias);
+  }
+
+  const siguientes = crear('div', 'vj-proximos');
+  const cabecera = crear('div', 'vj-proximos-cabecera');
+  const horas = cola.reduce((total, j) => total + (j.duracion || 0), 0);
+  const sinHoras = cola.filter(j => !j.duracion).length; // se dice cuántos no están en la suma, para que no engañe
+  cabecera.append(crear('h3', 'vj-etiqueta', 'Próximos a jugar'), crear('small', '', [horas && `${horas.toLocaleString('es-ES')} h${sinHoras ? '' : ' en total'}`, horas && sinHoras && `${sinHoras === 1 ? 'falta' : 'faltan'} las horas de ${sinHoras}`, 'arrastra para ordenar'].filter(Boolean).join(' · ')));
+  // Siempre se ven al menos 5 puestos. Con más juegos, las portadas se encogen (--puestos) y al final queda un «＋» para otro
+  const PUESTOS = 5;
+  const conMas = cola.length >= PUESTOS && cola.length < datos.maxProximos;
+  const puestos = Math.max(PUESTOS, cola.length);
+  const lista = crear('ol', [conMas && 'con-mas', puestos > 7 && 'muchos'].filter(Boolean).join(' '));
+  lista.style.setProperty('--puestos', puestos);
+  for (let i = 0; i < puestos + conMas; i++) {
+    const li = crear('li');
+    const juego = cola[i];
+    if (juego) {
+      const empezado = juego.estado === 'jugando';
+      const suya = tarjeta(juego);
+      if (empezado) suya.querySelector('.vj-portada').appendChild(crear('span', 'vj-franja vj-empezado', 'A medias'));
+      li.append(suya, crear('span', 'vj-puesto', i + 1), crear('small', '', [textoSalida(juego), empezado && juego.horas && `${redondo(juego.horas)} h jugadas`, etiquetaDuracion(juego)].filter(Boolean).join(' · ') || 'Sin duración'));
+    } else {
+      const hueco = crear('span', 'vj-hueco', conMas ? '＋' : i === cola.length ? 'Arrastra aquí un juego' : '');
+      if (conMas) { li.className = 'vj-otro'; hueco.title = 'Arrastra aquí otro juego'; }
+      li.appendChild(hueco);
+    }
+    li.addEventListener('dragover', evento => { if (arrastrado) { evento.preventDefault(); li.classList.add('encima'); } });
+    li.addEventListener('dragleave', () => li.classList.remove('encima'));
+    li.addEventListener('drop', evento => {
+      evento.preventDefault();
+      li.classList.remove('encima');
+      if (arrastrado) colocar(arrastrado, i);
+    });
+    lista.appendChild(li);
+  }
+  siguientes.append(cabecera, lista);
+  partes.push(siguientes);
+  caja.replaceChildren(...partes);
+}
+
+function pintarPendientes(pendientes) {
+  const enCola = new Set(datos.proximos.filter(id => juegoDe(id).estado === 'pendiente'));
+  const resto = pendientes.filter(j => !enCola.has(j.id)).sort(ORDENES[$('vj-orden').value]);
+  const grupos = TRAMOS.map(t => ({ ...t, juegos: resto.filter(j => tramoDe(j) === t) })).filter(g => g.juegos.length);
+  const conDuracion = pendientes.filter(j => j.duracion);
+  $('vj-datos').textContent = [enCola.size && `${cuantos(enCola.size, 'pendiente', 'pendientes')} en «Próximos» y ${resto.length} aquí`,
+    conDuracion.length && `unas ${suma(conDuracion, 'duracion')} h${conDuracion.length < pendientes.length ? ' entre los que tienen duración' : ' en total'}`].filter(Boolean).join(' · ');
+
+  const abierto = grupos.find(g => g.id === tramoAbierto);
+  if (abierto) return pintarTramo(abierto);
+  if (tramoAbierto) { tramoAbierto = null; return pintar(); } // ese grupo se ha quedado vacío
+  const caja = crear('div', 'vj-grupos');
+  caja.append(...grupos.map(g => {
+    const seccion = crear('section', 'vj-grupo');
+    const juegos = crear('div', 'vj-dos-filas');
+    juegos.append(...g.juegos.map(j => tarjeta(j, { dura: g.id !== 'sin' })));
+    seccion.append(cabeceraDe(g, boton('co-mini', g.id === 'sin' ? 'Apuntar duraciones' : g.juegos.length === 1 ? 'Ver' : `Ver los ${g.juegos.length}`, () => { tramoAbierto = g.id; pintar(); })), juegos);
+    return seccion;
+  }));
+  $('vj-contenido').replaceChildren(grupos.length ? caja : crear('p', 'co-vacio', 'No tienes más juegos pendientes.'));
+}
+function cabeceraDe(grupo, accion) {
+  const cabecera = crear('div', 'vj-grupo-cabecera');
+  cabecera.append(crear('h2', '', grupo.nombre), crear('span', '', `${grupo.detalle} · ${cuantos(grupo.juegos.length, 'juego', 'juegos')}`), accion);
+  return cabecera;
+}
+
+// Un grupo entero. En «Sin duración», cada juego lleva su casilla para apuntar las horas seguidas
+function pintarTramo(grupo) {
+  const seccion = crear('section', 'vj-grupo');
+  const juegos = crear('div', 'vj-rejilla');
+  juegos.append(...grupo.juegos.map(j => {
+    if (grupo.id !== 'sin') return tarjeta(j, { dura: true });
+    const caja = crear('div', 'vj-apuntar');
+    const horas = crear('input');
+    Object.assign(horas, { type: 'number', min: 0.5, max: 2000, step: 0.5, placeholder: 'Horas' });
+    horas.setAttribute('aria-label', `Horas que dura ${j.nombre}`);
+    // Se guarda sin volver a dibujar, para poder ir de una casilla a otra con el tabulador
+    horas.addEventListener('change', async () => {
+      const guardado = await guardar(() => cambiarVideojuego(j.id, { duracion: horas.value || null }), `${j.nombre}: ${horas.value ? `${horas.value} h` : 'sin duración'}`, false);
+      caja.classList.toggle('hecho', guardado && Boolean(horas.value));
+    });
+    const buscar = enlace('', 'Ver en HLTB ↗', enHLTB(j), true);
+    buscar.setAttribute('aria-label', `Buscar ${j.nombre} en HowLongToBeat`);
+    caja.append(tarjeta(j), buscar, horas);
+    return caja;
+  }));
+  seccion.append(cabeceraDe(grupo, boton('co-mini', '‹ Volver a los grupos', () => { tramoAbierto = null; pintar(); })), juegos);
+  $('vj-contenido').replaceChildren(seccion);
+}
+
+// Completados (partidas guardadas, estilo 3 de 4, 30/12): el año abierto a la izquierda y todos los años a la derecha
+const resumenAnio = juegos => [cuantos(juegos.length, 'juego', 'juegos'), juegos.some(j => j.horas) && `${suma(juegos, 'horas')} h`].filter(Boolean);
+function pintarCompletados(completados) {
+  $('vj-datos').textContent = `${suma(completados, 'horas')} horas jugadas`;
+  if (!completados.length) return $('vj-contenido').replaceChildren(crear('p', 'co-vacio', 'Aún no has terminado ningún juego.'));
+  const porAnio = Map.groupBy(completados.sort(porFin), anioDe);
+  const anios = [...porAnio.keys()].sort((a, b) => (b || 0) - (a || 0)); // los que no tienen fecha, al final
+  if (!porAnio.has(anioAbierto)) anioAbierto = anios[0];
+
+  const juegos = porAnio.get(anioAbierto);
+  const abierto = crear('section', 'vj-abierto');
+  const cabecera = crear('div', 'vj-abierto-cabecera');
+  cabecera.append(crear('h2', '', anioAbierto || 'Sin fecha'), crear('span', '', resumenAnio(juegos).join(' · ')));
+  // Cuantos menos juegos tiene el año, más grandes salen sus portadas
+  const columnas = juegos.length <= 6 ? 3 : juegos.length <= 12 ? 4 : juegos.length <= 20 ? 5 : juegos.length <= 30 ? 6 : 7;
+  const lista = crear('div', 'vj-abierto-juegos');
+  lista.style.setProperty('--columnas', columnas);
+  lista.style.setProperty('--filas', Math.ceil(juegos.length / columnas));
+  lista.append(...juegos.map(j => tarjeta(j, { titulo: false })));
+  abierto.append(cabecera, lista);
+
+  const ranuras = crear('div', 'vj-ranuras');
+  ranuras.append(...anios.map(anio => ranura(anio, porAnio.get(anio))));
+  const caja = crear('div', 'vj-partidas');
+  caja.append(abierto, ranuras);
+  $('vj-contenido').replaceChildren(caja);
+}
+// Un año, como una partida guardada: de fondo, el paisaje de su juego más jugado, y las portadas de los tres primeros
+function ranura(anio, juegos) {
+  const masJugados = [...juegos].sort((a, b) => b.horas - a.horas);
+  const b = boton('vj-ranura', undefined, () => {
+    anioAbierto = anio;
+    pintar();
+    $('vj-contenido').querySelector('.vj-ranura[aria-pressed="true"]').focus({ preventScroll: true }); // se ha dibujado de nuevo
+    const abierto = $('vj-contenido').querySelector('.vj-abierto');
+    if (abierto.getBoundingClientRect().top < 0) abierto.scrollIntoView(); // en estrecho, el año abierto queda arriba
+  });
+  b.setAttribute('aria-pressed', anio === anioAbierto);
+  // Los que tienen número de Steam (aunque no estén en el tuyo). Si uno no tiene paisaje, se ve el del siguiente
+  const paisajes = masJugados.filter(j => /^\d+$/.test(j.id)).slice(0, 3).map(j => `url("/videojuegos-imagen/fondo/${j.id}")`);
+  b.style.setProperty('--paisaje', paisajes.join(', ') || 'none');
+  const textos = crear('span', 'vj-ranura-textos');
+  textos.append(crear('b', '', anio || 'Sin fecha'), ...resumenAnio(juegos).map(t => crear('small', '', t)));
+  const portadas = crear('span', 'vj-ranura-portadas');
+  portadas.append(...masJugados.slice(0, 3).map(portada));
+  b.append(textos, portadas);
+  return b;
+}
+
+function pintarRejilla(juegos, etiqueta, vacio) {
+  const rejilla = crear('div', 'vj-rejilla');
+  rejilla.append(...juegos.map(j => tarjeta(j, { etiqueta: etiqueta(j) })));
+  $('vj-contenido').replaceChildren(juegos.length ? rejilla : crear('p', 'co-vacio', vacio));
+}
+function pintarLogros(logros) {
+  $('vj-datos').textContent = 'Tu colección «Logros Pendientes» de Steam';
+  pintarRejilla(logros.sort(porNombre), j => (j.horas ? `${redondo(j.horas)} h` : undefined), 'No tienes juegos en esa colección de Steam.');
+}
+function pintarBusqueda() {
+  const encontrados = datos.juegos.filter(j => sinTildes(j.nombre).includes(busqueda())).sort(porNombre);
+  $('vj-datos').textContent = cuantos(encontrados.length, 'juego encontrado', 'juegos encontrados');
+  pintarRejilla(encontrados, j => ESTADOS[j.estado], 'No lo tienes aquí. Puedes añadirlo con «＋ Añadir juego».');
+}
+
+// ---------- Cambios ----------
+
+// Hace un cambio en el servidor, que devuelve la lista entera. Devuelve si ha ido bien
+async function guardar(accion, hecho, dibujar = true) {
+  try {
+    datos = await accion();
+    if (dibujar) pintar();
+    if (hecho) avisar(hecho);
+    return true;
+  } catch (error) {
+    avisar(`No se pudo guardar: ${error.message}`);
+    return false;
+  }
+}
+const terminar = juego => guardar(() => cambiarVideojuego(juego.id, { estado: 'completado' }), `¡Terminado! ${juego.nombre} pasa a «Completados»`);
+
+// Pone un juego en un puesto de la cola (desde pendientes o desde otro puesto)
+function colocar(id, puesto) {
+  const sin = datos.proximos.filter(otro => otro !== id);
+  sin.splice(Math.min(puesto, sin.length), 0, id);
+  return guardar(() => ordenarProximos(sin), `${juegoDe(id).nombre}: puesto ${sin.indexOf(id) + 1} de «Próximos»`);
+}
+
+// Soltar un juego de la cola fuera de ella (en «a medias» o en los pendientes) lo saca
+$('vista-videojuegos').addEventListener('dragover', evento => { if (datos?.proximos.includes(arrastrado) && !evento.target.closest('.vj-proximos')) evento.preventDefault(); });
+$('vista-videojuegos').addEventListener('drop', evento => {
+  if (!datos?.proximos.includes(arrastrado) || evento.target.closest('.vj-proximos')) return;
+  evento.preventDefault();
+  const id = arrastrado;
+  guardar(() => ordenarProximos(datos.proximos.filter(otro => otro !== id)), `${juegoDe(id).nombre} sale de «Próximos»`);
+});
+
+// ---------- Ficha de un juego ----------
+
+const ficha = $('dialogo-videojuego');
+const formFicha = $('form-videojuego');
+
+function abrirFicha(juego) {
+  fichaDe = juego = juegoDe(juego.id); // el último dato, por si ha cambiado sin volver a dibujar
+  formFicha.reset();
+  $('vj-ficha-portada').replaceChildren(portada(juego));
+  $('vj-ficha-nombre').textContent = juego.nombre;
+  $('vj-ficha-datos').textContent = [juego.horas ? `${redondo(juego.horas)} h jugadas` : juego.enSteam ? 'Sin empezar' : porLlegar(juego) ? 'Aún no está en tu Steam' : juego.tienda ? 'Sin horas apuntadas' : 'Fuera de tu Steam', juego.tienda, textoSalida(juego), juego.ultima && `última vez ${fechaCorta(juego.ultima)}`, juego.conseguidos && `${juego.conseguidos[0]} de ${juego.conseguidos[1]} logros`].filter(Boolean).join(' · ');
+  $('vj-ficha-jugar').hidden = !juego.enSteam;
+  $('vj-ficha-jugar').href = `steam://rungameid/${juego.id}`;
+  $('vj-ficha-hltb').href = enHLTB(juego);
+  formFicha.estado.value = juego.estado;
+  formFicha.duracion.value = juego.duracion || '';
+  formFicha.completista.value = juego.completista || '';
+  formFicha.anio.value = juego.anio || '';
+  formFicha.salida.value = juego.salida || '';
+  formFicha.tienda.value = juego.tienda || '';
+  formFicha.todosLogros.checked = juego.todosLogros;
+  $('vj-ficha-tienda').hidden = juego.enSteam;
+  formFicha.anio.placeholder = finDe(juego).slice(0, 4);
+  formFicha.anio.max = new Date().getFullYear();
+  const enCola = datos.proximos.includes(juego.id);
+  const puestos = enCola ? datos.proximos.length : Math.min(datos.proximos.length + 1, datos.maxProximos);
+  const llena = !enCola && datos.proximos.length >= datos.maxProximos;
+  formFicha.puesto.replaceChildren(new Option(llena ? 'No (la cola está llena)' : 'No', ''), ...(llena ? [] : Array.from({ length: puestos }, (_, i) => new Option(`Puesto ${i + 1}`, i + 1))));
+  formFicha.puesto.value = enCola ? datos.proximos.indexOf(juego.id) + 1 : '';
+  $('vj-ficha-error').textContent = '';
+  ajustarFicha();
+  ficha.showModal();
+}
+// El puesto no tiene sentido en los terminados; la salida, si además no está en Steam; y el año, en los terminados.
+// La casilla de los logros, solo si Steam no los sabe y el juego está empezado
+function ajustarFicha() {
+  $('vj-ficha-puesto').hidden = formFicha.estado.value === 'completado';
+  $('vj-ficha-anio').hidden = formFicha.estado.value !== 'completado';
+  $('vj-ficha-salida').hidden = fichaDe.enSteam || formFicha.estado.value !== 'pendiente';
+  $('vj-ficha-logros').hidden = Boolean(fichaDe.conseguidos) || formFicha.estado.value === 'pendiente';
+}
+formFicha.estado.addEventListener('change', () => {
+  if (formFicha.estado.value === 'jugando') formFicha.puesto.value = ''; // al empezarlo sale de la cola, salvo que le pongas un puesto
+  ajustarFicha();
+});
+
+formFicha.addEventListener('submit', async evento => {
+  evento.preventDefault();
+  const { id, nombre } = fichaDe;
+  const estado = formFicha.estado.value;
+  const puesto = estado === 'completado' ? 0 : Number(formFicha.puesto.value);
+  const cambios = { estado, duracion: formFicha.duracion.value || null, completista: formFicha.completista.value || null };
+  // El año solo se manda si se ha tocado; así, al terminarlo, el servidor pone el de ahora
+  if (estado === 'completado' && formFicha.anio.value !== String(fichaDe.anio || '')) cambios.anio = formFicha.anio.value || null;
+  if (!fichaDe.enSteam) cambios.tienda = formFicha.tienda.value;
+  if (!$('vj-ficha-logros').hidden) cambios.todosLogros = formFicha.todosLogros.checked;
+  if (!$('vj-ficha-salida').hidden) cambios.salida = formFicha.salida.value || null;
+  try {
+    let nuevos = await cambiarVideojuego(id, cambios);
+    const antes = nuevos.proximos.indexOf(id) + 1;
+    if (puesto !== antes) {
+      const cola = nuevos.proximos.filter(otro => otro !== id);
+      if (puesto) cola.splice(puesto - 1, 0, id);
+      nuevos = await ordenarProximos(cola);
+    }
+    datos = nuevos;
+    ficha.close();
+    pintar();
+    avisar(`Guardado: ${nombre}`);
+  } catch (error) {
+    $('vj-ficha-error').textContent = error.message;
+  }
+});
+// Otra portada: de SteamGridDB o pegando un enlace. Se guarda al elegirla; «Quitar imagen» vuelve a la de Steam
+$('vj-ficha-caratula').addEventListener('click', async () => {
+  const { id, nombre, portada: actual } = fichaDe;
+  const valor = await elegirImagen({ titulo: `Portada de «${nombre}»`, busqueda: nombre, tipo: 'juego', color: 'var(--videojuegos)', nota: 'En Steam no cambia nada.', actual, juego: id });
+  if (valor === null || !await guardar(() => cambiarVideojuego(id, { portada: valor }), `Portada cambiada: ${nombre}`)) return;
+  fichaDe = juegoDe(id);
+  $('vj-ficha-portada').replaceChildren(portada(fichaDe));
+});
+$('vj-ficha-cancelar').addEventListener('click', () => ficha.close());
+$('vj-ficha-quitar').addEventListener('click', async () => {
+  if (!confirm(`¿Quitar «${fichaDe.nombre}» de Videojuegos? En Steam no cambia nada.`)) return;
+  ficha.close();
+  await guardar(() => quitarVideojuego(fichaDe.id), `${fichaDe.nombre} ya no sale aquí`);
+});
+
+// ---------- Añadir un juego ----------
+
+const nuevo = $('dialogo-videojuego-nuevo');
+const formNuevo = $('form-videojuego-nuevo');
+
+$('vj-anadir').addEventListener('click', () => {
+  if (!datos) return;
+  formNuevo.reset();
+  formNuevo.nombre.value = $('vj-buscar').value.trim();
+  $('vj-nuevo-resultados').replaceChildren();
+  $('vj-nuevo-error').textContent = '';
+  nuevo.showModal();
+});
+$('vj-nuevo-cancelar').addEventListener('click', () => nuevo.close());
+
+async function anadir(juego) {
+  const proximo = formNuevo.estado.value === 'proximo';
+  try {
+    datos = await anadirVideojuego({ ...juego, estado: proximo ? 'pendiente' : formNuevo.estado.value, proximo, tienda: formNuevo.tienda.value });
+    nuevo.close();
+    $('vj-buscar').value = '';
+    pintar();
+    avisar(`Añadido${proximo ? ' a «Próximos»' : ''}: ${juego.nombre}`);
+  } catch (error) {
+    $('vj-nuevo-error').textContent = error.message;
+  }
+}
+// Al buscar salen los de la tienda de Steam (con portada) y, al final, añadirlo solo con el nombre
+formNuevo.addEventListener('submit', async evento => {
+  evento.preventDefault();
+  const nombre = formNuevo.nombre.value.trim();
+  if (!nombre) return;
+  $('vj-nuevo-error').textContent = 'Buscando…';
+  let encontrados = [];
+  try {
+    encontrados = await buscarVideojuego(nombre);
+    $('vj-nuevo-error').textContent = encontrados.length ? 'Pulsa el tuyo, aunque no lo tengas en tu Steam: así sale con su portada y su fecha.' : 'No está en la tienda de Steam, pero puedes añadirlo igual.';
+  } catch (error) {
+    $('vj-nuevo-error').textContent = error.message;
+  }
+  $('vj-nuevo-resultados').replaceChildren(...encontrados.map(j => {
+    const b = boton('vj-media', undefined, () => anadir(j));
+    const textos = crear('span');
+    textos.append(crear('b', '', j.nombre), crear('small', '', 'En la tienda de Steam'));
+    b.append(portada(j), textos);
+    return b;
+  }), boton('co-mini', encontrados.length ? `No es ninguno: añadir solo el nombre «${nombre}»` : `Añadir solo el nombre «${nombre}»`, () => anadir({ nombre })));
+});
+
+// ---------- Arranque ----------
+
+$('vj-buscar').addEventListener('input', () => { if (datos) pintar(); });
+$('vj-orden').addEventListener('change', () => { if (datos) pintar(); });
+$('vj-actualizar').addEventListener('click', async () => {
+  avisar('Leyendo Steam…');
+  if (await cargarVideojuegos() && !datos.aviso) avisar('Actualizado con lo que dice Steam');
+});
+document.querySelectorAll('[data-vj-pestana]').forEach(b => b.addEventListener('click', () => {
+  if (!datos) return;
+  pestana = b.dataset.vjPestana;
+  portadaGeneral();
+}));
+function portadaGeneral() {
+  tramoAbierto = null;
+  $('vj-buscar').value = '';
+  pintar();
+}
+// Pulsar «Videojuegos» en el menú vuelve a los pendientes
+document.addEventListener('vista-general', evento => {
+  if (evento.detail !== 'videojuegos' || !datos) return;
+  pestana = 'pendientes';
+  portadaGeneral();
+});
+
+export async function cargarVideojuegos() {
+  try {
+    datos = await obtenerVideojuegos();
+    pintar();
+    if (datos.aviso) avisar(datos.aviso, 20);
+    return true;
+  } catch (error) {
+    avisar(`No se pudieron leer los videojuegos: ${error.message}`);
+    return false;
+  }
+}
