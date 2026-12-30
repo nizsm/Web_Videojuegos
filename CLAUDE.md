@@ -7,4 +7,5 @@ Versión independiente de la sección Videojuegos de App_MiSemana, solo para Win
 - El repositorio será **público**: ni los juegos de Isi, ni sus horas o duraciones, ni su clave de SteamGridDB. Sin clave no se buscan portadas: se pega un enlace.
 - De Steam solo se lee. `web/data/` es de cada usuaria: no se toca nunca ni va a Git.
 - Pruebas: en una copia y con un Steam inventado, `STEAM_CARPETA=… PUERTO=… node servidor.js --web --sin-navegador`. No pulsar «▶ Jugar» (abre Steam).
-- Sin publicar todavía. No crear el repositorio ni publicar sin el sí de Isi. Faltan el instalador y `publicar.js` (los de Web_Comics sirven de modelo).
+- Sin publicar todavía. No crear el repositorio ni publicar sin el sí de Isi. Falta `publicar.js` (el de Web_Comics sirve de modelo).
+- Instalador: `web/Instalar.cmd` abre `instalar.ps1`. Copia la web en `%USERPROFILE%\Web_Videojuegos` (o donde ya estuviera, según el icono del escritorio) y no toca `data/`. Si se añade un archivo a `web/`, apuntarlo en su lista. Los `.cmd` van en CRLF y ASCII; el `.ps1`, en UTF-8 con BOM. Para probarlo sin tocar el escritorio de Isi: `-Carpeta`, `-Escritorio`, `-Steam` y `-SinAbrir`.
