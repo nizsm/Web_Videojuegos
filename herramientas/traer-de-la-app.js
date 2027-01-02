@@ -1,7 +1,7 @@
 // La pantalla y la lectura de Steam de esta web son las de la sección Videojuegos de App_MiSemana: allí se hacen los cambios y aquí se copian.
 //   node herramientas/traer-de-la-app.js              → copia lo que haya cambiado
 //   node herramientas/traer-de-la-app.js --comprobar  → solo dice si falta algo por copiar
-// Se copian enteros videojuegos.js y datos.js (servidor), videojuegos.js y elegir-imagen.js (pantalla); y a trozos, los
+// Se copian enteros videojuegos.js, partidas.js y datos.js (servidor), videojuegos.js y elegir-imagen.js (pantalla); y a trozos, los
 // estilos de Videojuegos y, de index.html, su sección y sus tres ventanas. Lo demás es propio de esta web.
 // Si la app está en otra carpeta, se indica con la variable APP_MISEMANA.
 
@@ -29,6 +29,7 @@ const estilos = trozo(leer(APP, 'public', 'css', 'estilos.css'), /\/\* -+ Videoj
 
 const nuevos = {
   'videojuegos.js': leer(APP, 'videojuegos.js'),
+  'partidas.js': leer(APP, 'partidas.js'),
   'datos.js': leer(APP, 'datos.js'),
   'publico/videojuegos.js': leer(APP, 'public', 'js', 'videojuegos.js'),
   'publico/elegir-imagen.js': leer(APP, 'public', 'js', 'elegir-imagen.js'),

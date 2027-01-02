@@ -173,7 +173,7 @@
 .vj-cifras b { font-size: 15px; color: var(--ink); }
 /* Fuera de los pendientes, el panel se encoge a una franja */
 .vj-compacto .vj-panel { gap: 24px; min-height: 116px; padding: 16px 24px; }
-.vj-compacto .vj-medias, .vj-compacto .vj-ahora p, .vj-compacto .vj-proximos small, .vj-compacto .vj-proximos .vj-titulo, .vj-compacto .vj-hueco { display: none; }
+.vj-compacto .vj-medias, .vj-compacto .vj-dias, .vj-compacto .vj-ahora p, .vj-compacto .vj-proximos small, .vj-compacto .vj-proximos .vj-titulo, .vj-compacto .vj-hueco { display: none; }
 .vj-compacto .vj-ahora { flex: 1; gap: 20px; }
 .vj-compacto .vj-ahora .vj-juego { width: 56px; }
 .vj-compacto .vj-ahora-textos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
@@ -186,6 +186,42 @@
 .vj-compacto .vj-proximos li:has(.vj-hueco) { display: none; }
 .vj-compacto .vj-proximos:not(:has(.vj-juego)) { display: none; }
 .vj-compacto .vj-puesto { width: 26px; height: 26px; font-size: 13px; }
+/* Los días jugados: barras en «Jugando ahora» y calendario en la ficha */
+.vj-dias { max-width: 380px; margin-top: 14px; }
+.vj-ahora .vj-dias-resumen { font-size: 16px; color: #FFFFFF; }
+.vj-dias-resumen b { margin-right: 2px; font-size: 28px; line-height: 1; }
+.vj-dias .vj-dias-resumen b { color: #7DD3FC; }
+.vj-dias-barras { display: flex; align-items: flex-end; gap: 2px; height: 42px; margin-top: 8px; border-bottom: 1px solid #FFFFFF40; }
+.vj-dias-barras:has(> :nth-child(60)) { gap: 1px; }
+.vj-dias-barras i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; background: #7DD3FC; }
+.vj-dias-pie { display: flex; justify-content: space-between; margin-top: 2px; font-size: 13px; color: #C9D4DD; }
+.vj-dias + .vj-botones { margin-top: 14px; }
+.vj-calendario { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: var(--soft); }
+.vj-calendario[hidden] { display: none; }
+.vj-calendario p { margin: 0; }
+.vj-calendario .vj-dias-resumen { font-size: 15px; }
+.vj-calendario .vj-dias-resumen b { color: var(--acento); }
+.vj-meses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 16px 22px; }
+.vj-mes h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; font-size: 16px; }
+.vj-mes h3 span { font-size: 13px; font-weight: 400; color: var(--muted); }
+.vj-mes-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.vj-mes-dias small { font-size: 12px; text-align: center; color: var(--muted); }
+.vj-mes-dias div { position: relative; aspect-ratio: 1; padding: 2px 5px; border-radius: 7px; background: #FFFFFF; font-size: 12px; color: var(--muted); }
+.vj-mes-dias .jugado { background: linear-gradient(#10161D66, #10161DBF), var(--portada) center 25% / cover, #10161D; color: #FFFFFF; }
+.vj-mes-dias b { position: absolute; right: 4px; bottom: 2px; font-size: 13px; white-space: nowrap; }
+.vj-mes-dias .hoy { box-shadow: inset 0 0 0 2px var(--acento); }
+#vj-ficha-dias:has(.vj-meses-flechas[hidden]) .vj-mes-hueco { display: none; }
+.vj-mes-dias .vj-mes-hueco { grid-area: 7 / 7; visibility: hidden; }
+.vj-meses-flechas { display: flex; justify-content: space-between; margin-top: auto; }
+.vj-meses-flechas[hidden] { display: none; }
+.vj-meses-flechas button:disabled { opacity: 0.45; cursor: default; }
+@media (max-width: 899px) { .vj-calendario { margin-top: 16px; } }
+@media (min-width: 900px) { /* el calendario, a la derecha de la ficha */
+  #dialogo-videojuego:has(.vj-calendario:not([hidden])) { width: min(470px + 48px + 24px + 36px + var(--meses) * var(--mes, 330px), calc(100% - 32px)); }
+  #dialogo-videojuego[open]:has(.vj-calendario:not([hidden])) { display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 1fr); gap: 24px; }
+  .vj-calendario { align-self: start; }
+}
+@media (min-width: 1700px) { #dialogo-videojuego { --mes: 410px; } .vj-mes-dias b { font-size: 15px; } }
 /* Ventanas */
 .vj-ficha { display: flex; gap: 18px; }
 #vj-ficha-portada { flex: none; width: 110px; }
@@ -223,6 +259,12 @@
   .vj-ahora { flex-basis: 460px; gap: 22px; }
   #vista-videojuegos:not(.vj-compacto) .vj-ahora .vj-juego { width: 146px; }
   .vj-panel h2 { font-size: 30px; }
+  .vj-dias { margin-top: 6px; }
+  .vj-ahora .vj-dias-resumen { font-size: 14px; }
+  .vj-dias-resumen b { font-size: 22px; }
+  .vj-dias-barras { height: 26px; margin-top: 4px; }
+  .vj-dias + .vj-botones { margin-top: 8px; }
+  #vista-videojuegos:not(.vj-compacto) .vj-panel:has(.vj-dias) h2 { margin: 2px 0 4px; }
   .vj-medias { flex-basis: 250px; }
   .vj-medias-lista { max-height: 218px; }
   .vj-proximos ol { --minimo: 56px; --maximo: 108px; --hueco: 14px; }

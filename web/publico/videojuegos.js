@@ -235,6 +235,7 @@ function pintarPanel(jugando) {
     const botones = crear('div', 'vj-botones');
     if (actual.enSteam) botones.appendChild(enlace('btn co-leer', '▶ Jugar', `steam://rungameid/${actual.id}`));
     botones.appendChild(boton('btn co-marcar', '✓ Lo he terminado', () => terminar(actual)));
+    if (actual.dias) textos.appendChild(tiraDias(actual));
     textos.appendChild(botones);
     ahora.append(tarjeta(actual, { titulo: false }), textos);
   } else {
@@ -573,6 +574,104 @@ $('vista-videojuegos').addEventListener('drop', evento => {
 const ficha = $('dialogo-videojuego');
 const formFicha = $('form-videojuego');
 
+// ---------- Días jugados (j.dias = { día: minutos }; los guarda partidas.js) ----------
+
+const diaMas = (dia, n) => { const d = new Date(`${dia}T12:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+const diasEntre = (a, b) => Math.round((new Date(`${b}T12:00`) - new Date(`${a}T12:00`)) / 86400000) + 1; // contando los dos
+const diaCorto = dia => new Date(`${dia}T12:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+const enHoras = minutos => `${redondo(Math.max(0.1, minutos / 60))}\u00A0h`; // con espacio fijo: el número y la h no se separan
+
+// «9 días en los 36 que llevas con él · 2,8 h por día»
+function resumenDias(j) {
+  const dias = Object.keys(j.dias).sort();
+  const conHoras = Object.values(j.dias).filter(Boolean); // 0: ese día jugaste, pero no se sabe cuánto
+  const minutos = conHoras.reduce((a, b) => a + b, 0);
+  const antes = (j.horas || 0) - minutos / 60; // lo de antes de tener los días apuntados
+  const yaEmpezado = antes > 0.5;
+  const llevas = diasEntre(dias[0], hoy());
+  let cuando = dias.length === 1 ? `el ${diaCorto(dias[0])}` : `entre el ${diaCorto(dias[0])} y el ${diaCorto(dias.at(-1))}`;
+  if (j.estado === 'jugando' && llevas > 1) cuando = yaEmpezado ? `en los últimos ${llevas}` : `en los ${llevas} que llevas con él`;
+  const linea = crear('p', 'vj-dias-resumen');
+  linea.append(crear('b', '', cuantos(dias.length, 'día', 'días')), ` ${cuando}${conHoras.length ? ` · ${enHoras(minutos / conHoras.length)}${dias.length > 1 ? ' por día' : ''}` : ''}`);
+  return { linea, dias, antes: yaEmpezado ? `Y ${redondo(antes)} h de antes, sin saber los días` : null };
+}
+
+// En «Jugando ahora»: una barra por día, desde que lo empezaste hasta hoy (como mucho, los últimos 90 días)
+function tiraDias(j) {
+  const { linea, dias } = resumenDias(j);
+  const total = Math.min(90, diasEntre(dias[0], hoy()));
+  const primero = diaMas(hoy(), 1 - total);
+  const maximo = Math.max(...Object.values(j.dias), 1);
+  const barras = crear('div', 'vj-dias-barras');
+  for (let i = 0; i < total; i++) {
+    const dia = diaMas(primero, i);
+    const barra = crear('i');
+    if (j.dias[dia] !== undefined) {
+      barra.style.height = `${Math.max(8, j.dias[dia] / maximo * 100)}%`;
+      barra.title = `${diaCorto(dia)}${j.dias[dia] ? `: ${enHoras(j.dias[dia])}` : ''}`;
+    }
+    barras.appendChild(barra);
+  }
+  const pie = crear('div', 'vj-dias-pie');
+  pie.append(crear('span', '', diaCorto(primero)), crear('span', '', 'hoy'));
+  const caja = crear('div', 'vj-dias');
+  caja.append(linea, barras, pie);
+  return caja;
+}
+
+// En la ficha: un calendario con la portada en los días jugados. Se ven dos meses y, si hay más, se pasa con las flechas
+const MESES_A_LA_VEZ = 2;
+function pintarCalendario(j) {
+  const caja = $('vj-ficha-dias');
+  caja.hidden = !j.dias;
+  if (!j.dias) return;
+  const { linea, dias, antes } = resumenDias(j);
+  const meses = [];
+  for (let mes = dias[0].slice(0, 7); mes <= dias.at(-1).slice(0, 7); mes = diaMas(`${mes}-28`, 5).slice(0, 7)) meses.push(mes);
+  ficha.style.setProperty('--meses', Math.min(meses.length, MESES_A_LA_VEZ));
+
+  caja.style.setProperty('--portada', `url("${j.portada || `/videojuegos-imagen/portada/${j.id}`}")`);
+
+  const hojas = crear('div', 'vj-meses');
+  const flechas = crear('div', 'vj-meses-flechas');
+  let desde = Math.max(0, meses.length - MESES_A_LA_VEZ);
+  const pasar = pasos => {
+    desde += pasos;
+    hojas.replaceChildren(...meses.slice(desde, desde + MESES_A_LA_VEZ).map(mes => unMes(j, mes)));
+    flechas.children[0].disabled = desde === 0;
+    flechas.children[1].disabled = desde + MESES_A_LA_VEZ >= meses.length;
+  };
+  flechas.append(boton('co-mini', '‹ Antes', () => pasar(-1)), boton('co-mini', 'Después ›', () => pasar(1)));
+  flechas.hidden = meses.length <= MESES_A_LA_VEZ;
+  pasar(0);
+  caja.replaceChildren(linea, hojas, flechas);
+  if (antes) caja.insertBefore(crear('p', 'nota', antes), hojas);
+}
+
+function unMes(j, mes) {
+  const [anio, numero] = mes.split('-').map(Number);
+  const jugados = Object.keys(j.dias).filter(dia => dia.startsWith(mes));
+  const nombre = new Date(anio, numero - 1, 1).toLocaleDateString('es-ES', { month: 'long' });
+  const cabecera = crear('h3', '', `${nombre[0].toUpperCase()}${nombre.slice(1)} ${anio}`);
+  const minutosMes = jugados.reduce((total, dia) => total + j.dias[dia], 0);
+  cabecera.appendChild(crear('span', '', jugados.length ? [cuantos(jugados.length, 'día', 'días'), minutosMes && enHoras(minutosMes)].filter(Boolean).join(' · ') : 'Sin jugar'));
+
+  const hoja = crear('div', 'vj-mes-dias');
+  hoja.append(...'LMXJVSD'.split('').map(letra => crear('small', '', letra)));
+  for (let dia = `${mes}-01`; dia.startsWith(mes); dia = diaMas(dia, 1)) {
+    const minutos = j.dias[dia];
+    const casilla = crear('div', minutos === undefined ? '' : 'jugado', Number(dia.slice(8)));
+    if (minutos) casilla.appendChild(crear('b', '', enHoras(minutos)));
+    if (dia === hoy()) casilla.classList.add('hoy');
+    hoja.appendChild(casilla);
+  }
+  hoja.children[7].style.gridColumnStart = (new Date(anio, numero - 1, 1).getDay() + 6) % 7 + 1; // la semana empieza en lunes
+  hoja.appendChild(crear('div', 'vj-mes-hueco')); // reserva la sexta semana: así la ventana no cambia de alto al pasar de mes
+  const caja = crear('div', 'vj-mes');
+  caja.append(cabecera, hoja);
+  return caja;
+}
+
 function abrirFicha(juego) {
   fichaDe = juego = juegoDe(juego.id); // el último dato, por si ha cambiado sin volver a dibujar
   formFicha.reset();
@@ -600,6 +699,7 @@ function abrirFicha(juego) {
   formFicha.puesto.value = enCola ? datos.proximos.indexOf(juego.id) + 1 : '';
   $('vj-ficha-error').textContent = '';
   ajustarFicha();
+  pintarCalendario(juego);
   ficha.showModal();
 }
 // El puesto no tiene sentido en los terminados; la salida, si además no está en Steam; y el año, en los terminados.

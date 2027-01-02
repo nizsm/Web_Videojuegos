@@ -1,5 +1,6 @@
 // Videojuegos: tu biblioteca de Steam en una web. Se abre con «Abrir Videojuegos.cmd». No necesita instalar paquetes.
 //   videojuegos.js → lee Steam (nunca escribe en él) y guarda lo que apuntas; es el mismo de la app de Isi
+//   partidas.js → guarda qué días juegas a cada juego y cuántas horas; también es el de la app
 //   hltb.js → importa los juegos terminados de tu lista de HowLongToBeat
 //   data/ → lo tuyo: lo que apuntas, qué es cada colección tuya y las portadas descargadas
 //   version.json → qué versión es esta y de dónde salen las nuevas
@@ -30,6 +31,7 @@ function buscarSteam() {
 process.env.STEAM_CARPETA ||= buscarSteam();
 fs.mkdirSync(DATOS, { recursive: true });
 const videojuegos = require('./videojuegos'); // después de saber dónde está Steam
+const partidas = require('./partidas');
 const hltb = require('./hltb');
 const { leerDatos, guardarDatos } = require('./datos');
 
@@ -166,7 +168,10 @@ async function leerCuerpo(req) {
 async function api(req, { pathname, searchParams }) {
   const ruta = decodeURIComponent(pathname);
   if (req.method === 'GET') {
-    if (ruta === '/api/videojuegos') return videojuegos.leer();
+    if (ruta === '/api/videojuegos') {
+      partidas.intentar(); // así sale también la partida que acabas de cerrar
+      return videojuegos.leer();
+    }
     if (ruta === '/api/videojuegos/buscar') return videojuegos.buscar((searchParams.get('texto') || '').trim().slice(0, 100));
     const [, deLogros] = ruta.match(/^\/api\/videojuegos\/(m?\d{1,15})\/logros$/) || [];
     if (deLogros) return videojuegos.logrosDe(deLogros);
@@ -209,8 +214,10 @@ const servidor = http.createServer(async (req, res) => {
   };
   try {
     const url = new URL(req.url, DIRECCION);
-    if (url.pathname.startsWith('/api/')) responder(200, await api(req, url));
-    else await archivo(decodeURIComponent(url.pathname), res);
+    if (url.pathname.startsWith('/api/')) {
+      const datos = await api(req, url);
+      responder(200, datos?.proximos ? partidas.conDias(datos) : datos); // la biblioteca, con los días jugados a cada juego
+    } else await archivo(decodeURIComponent(url.pathname), res);
   } catch (error) {
     const explicado = error instanceof Aviso || error instanceof videojuegos.ErrorVideojuegos || error instanceof hltb.ErrorLista;
     if (!explicado) console.error(error);
@@ -251,6 +258,7 @@ if (!process.argv.includes('--web')) vigilar(process.argv.slice(2));
 else {
   servidor.listen(PUERTO, '127.0.0.1', () => {
     console.log(`Videojuegos en marcha: ${DIRECCION}\nDeja esta ventana abierta mientras uses la web.`);
+    partidas.empezar();
     abrirNavegador();
   });
 }

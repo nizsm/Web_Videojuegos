@@ -2,6 +2,12 @@
 
 Lo que cambia en cada versión, en palabras de quien la usa. Sale en el aviso de la web al actualizar.
 
+## 1.3
+
+- Mira qué días juegas: en «Jugando ahora» salen los días que has jugado, con sus horas y la media por día.
+- Pulsa la portada de un juego y verás un calendario con los días que jugaste y cuántas horas.
+- Los días salen de lo que Steam ha ido apuntando en tu PC. De los juegos más antiguos puede que no haya.
+
 ## 1.2
 
 - «Logros pendientes» enseña qué logros te faltan de cada juego y lo cerca que estás de tenerlos todos.
